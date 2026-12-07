@@ -1,6 +1,6 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
-export async function runAttackChecks(config) {
+async function runStage1Checks(config) {
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -28,4 +28,43 @@ export async function runAttackChecks(config) {
   }
   return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
     observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
+}
+
+
+async function runStage2Checks(config) {
+  const app = new URL(config.publicAppUrl);
+
+  async function request(path) {
+    const response = await fetch(new URL(path, app), {
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000)
+    });
+    let data = null;
+    try { data = await response.json(); } catch {}
+    return { status: response.status, data };
+  }
+
+  const staticFile = await request('/data.json');
+  const api = await request('/api/notes');
+  const staticCount = staticFile.data?.notes?.length ?? 0;
+  const apiCount = api.data?.notes?.length ?? 0;
+
+  return [
+    {
+      attackId: 'anonymous_static_read',
+      expected: '공개 정적 파일에 메모 없음',
+      observed: `HTTP ${staticFile.status}, 메모 ${staticCount}건`
+    },
+    {
+      attackId: 'anonymous_api_read',
+      expected: '2단계에서는 공개 API로 가상 메모 조회 가능',
+      observed: `HTTP ${api.status}, 메모 ${apiCount}건`
+    }
+  ];
+}
+
+export async function runAttackChecks(config) {
+  if (config.step === 1) return runStage1Checks(config);
+  if (config.step === 2) return runStage2Checks(config);
+  throw new Error('Unsupported stage');
 }
