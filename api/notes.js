@@ -25,28 +25,64 @@ export default async function handler(req, res) {
   }
   if (!user) return res.status(401).json({ error: '유효하지 않은 로그인 토큰입니다.' });
 
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
+  const id = req.query?.noteId;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (id !== undefined && (typeof id !== 'string' || !uuid.test(id))) {
+    return res.status(400).json({ error: '잘못된 메모 ID' });
+  }
+  const allowed = id === undefined ? ['GET', 'POST'] : ['GET', 'PUT', 'DELETE'];
+  if (!allowed.includes(req.method)) {
+    res.setHeader('Allow', allowed.join(', '));
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  const output = row => ({ id: row.id, title: row.title, body: row.content });
 
   try {
-    db ??= createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SECRET_KEY,
-      { auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false
-      }}
-    );
-    const { data, error } = await db.from('notes').select('title, content').order('id');
-    if (error) throw new Error('Database request failed');
-    return res.status(200).json({
-      sampleMarker: config.sampleMarker,
-      notes: data
+    db ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
+    const table = db.from('notes');
+    if (req.method === 'GET' && id === undefined) {
+      // Existing ownerless fictional samples stay visible to signed-in users.
+      const { data, error } = await table.select('id,title,content')
+        .or('owner_id.is.null,owner_id.eq.' + user.userId).order('id');
+      if (error) throw error;
+      return res.status(200).json({ notes: data.map(output) });
+    }
+    // Stage 3 verifies identity. Per-note ownership enforcement is stage 4.
+    if (req.method === 'GET') {
+      const { data, error } = await table.select('id,title,content').eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data ? res.status(200).json(output(data)) : res.status(404).json({ error: '메모 없음' });
+    }
+    if (req.method === 'DELETE') {
+      const { data, error } = await table.delete().eq('id', id).select('id').maybeSingle();
+      if (error) throw error;
+      return data ? res.status(200).json({ id: data.id }) : res.status(404).json({ error: '메모 없음' });
+    }
+    let input = req.body;
+    if (typeof input === 'string') {
+      try { input = JSON.parse(input); } catch { return res.status(400).json({ error: '잘못된 JSON' }); }
+    }
+    if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 200
+        || typeof input.body !== 'string' || input.body.length > 10000) {
+      return res.status(400).json({ error: '제목과 본문을 확인하세요.' });
+    }
+    if (req.method === 'POST') {
+      const noteId = input.id === undefined ? crypto.randomUUID() : input.id;
+      if (typeof noteId !== 'string' || !uuid.test(noteId)) return res.status(400).json({ error: '잘못된 메모 ID' });
+      const { data, error } = await table.insert({
+        id: noteId, title: input.title, content: input.body, owner_id: user.userId
+      }).select('id').single();
+      if (error?.code === '23505') return res.status(409).json({ error: '이미 존재하는 메모 ID' });
+      if (error) throw error;
+      return res.status(201).json({ id: data.id });
+    }
+    const { data, error } = await table.update({ title: input.title, content: input.body })
+      .eq('id', id).select('id,title,content').maybeSingle();
+    if (error) throw error;
+    return data ? res.status(200).json(output(data)) : res.status(404).json({ error: '메모 없음' });
   } catch {
-    return res.status(503).json({ error: '자료 조회 실패' });
+    return res.status(503).json({ error: '자료 처리 실패' });
   }
 }
