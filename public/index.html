@@ -16,6 +16,13 @@
     li { border: 1px solid #51667c; border-radius: 14px; padding: 17px 19px; background: #1a2a3d; }
     strong { display: block; font-size: 18px; margin-bottom: 5px; }
     li span { color: #bfd0e5; }
+      [hidden] { display: none !important; }
+    form { display: grid; gap: 10px; max-width: 420px; }
+    label { display: grid; gap: 5px; }
+    input, button { font: inherit; padding: 10px; border: 1px solid #51667c; border-radius: 8px; }
+    button { cursor: pointer; background: #24536a; color: #fff; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #auth-error { color: #ffc2ce; }
   </style>
 </head>
 <body>
@@ -23,30 +30,95 @@
     <div class="eyebrow">BYTE BACK · 2단계 자료 분리</div>
     <h1>점령된 자료실</h1>
     <p>자료를 데이터베이스에서 불러옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
-    <div class="notice">로그인하지 않은 방문자도 자료를 볼 수 있습니다. 공개 범위를 확인하고, 다음 제작 단계에서 접근을 차례로 막아 주세요.</div>
-    <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
+    <div class="notice">로그인 화면을 먼저 추가한 실습 버전입니다. 서버 API 인증은 다음 제작에서 적용합니다. 실제 개인정보를 입력하지 마세요.</div>
+    <form id="login-form">
+      <label>이메일 <input id="email" type="email" autocomplete="username" required></label>
+      <label>비밀번호 <input id="password" type="password" autocomplete="current-password" required></label>
+      <button id="login-button" type="submit">로그인</button>
+    </form>
+    <p id="auth-status" role="status">로그인 상태를 확인하는 중입니다.</p>
+    <p id="auth-error" role="alert"></p>
+    <section id="signed-in" hidden>
+      <button id="logout-button" type="button">로그아웃</button>
+      <ul id="notes" aria-live="polite"></ul>
+    </section>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script type="module">
+    const form = document.querySelector('#login-form');
+    const status = document.querySelector('#auth-status');
+    const errorBox = document.querySelector('#auth-error');
     const list = document.querySelector('#notes');
-    try {
-      const response = await fetch('/api/notes', { cache: 'no-store' });
-      if (!response.ok) throw new Error('공개 자료를 읽을 수 없습니다.');
-      const data = await response.json();
-      if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
-      list.replaceChildren(...data.notes.map(note => {
-        const item = document.createElement('li');
-        const title = document.createElement('strong');
-        const content = document.createElement('span');
-        title.textContent = note.title;
-        content.textContent = note.content;
-        item.append(title, content);
-        return item;
-      }));
-    } catch (error) {
-      const item = document.createElement('li');
-      item.textContent = error.message;
-      list.replaceChildren(item);
+    const signedIn = document.querySelector('#signed-in');
+    const loginButton = document.querySelector('#login-button');
+    const logoutButton = document.querySelector('#logout-button');
+    const password = document.querySelector('#password');
+    const showError = message => { errorBox.textContent = message || ''; };
+    let authClient;
+    let revision = 0;
+    async function loadNotes(session, stamp) {
+      try {
+        const response = await fetch('/api/notes', {
+          cache: 'no-store',
+          headers: { Authorization: 'Bearer ' + session.access_token }
+        });
+        if (!response.ok) throw new Error('자료 조회 실패 (HTTP ' + response.status + ')');
+        const data = await response.json();
+        if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
+        if (stamp !== revision) return;
+        list.replaceChildren(...data.notes.map(note => {
+          const item = document.createElement('li');
+          const title = document.createElement('strong');
+          const content = document.createElement('span');
+          title.textContent = note.title;
+          content.textContent = note.content ?? note.body;
+          item.append(title, content);
+          return item;
+        }));
+      } catch (error) {
+        if (stamp === revision) list.textContent = error.message;
+      }
     }
+    function render(session) {
+      const stamp = ++revision;
+      form.hidden = Boolean(session);
+      signedIn.hidden = !session;
+      list.replaceChildren();
+      status.textContent = session ? '로그인 완료' : '로그인이 필요합니다.';
+      if (session) void loadNotes(session, stamp);
+    }
+    try {
+      authClient = window.supabase.createClient(
+        'https://msdasrovpwvkgeimymxz.supabase.co',
+        'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq'
+      );
+      authClient.auth.onAuthStateChange((_event, session) => render(session));
+    } catch {
+      status.textContent = '로그인 기능을 불러오지 못했습니다.';
+      loginButton.disabled = true;
+    }
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      showError('');
+      loginButton.disabled = true;
+      try {
+        const { error } = await authClient.auth.signInWithPassword({
+          email: document.querySelector('#email').value.trim(),
+          password: password.value
+        });
+        if (error) showError('로그인 실패: ' + error.message);
+      } catch { showError('로그인 요청 실패. 연결을 확인하세요.'); }
+      finally { password.value = ''; loginButton.disabled = false; }
+    });
+    logoutButton.addEventListener('click', async () => {
+      showError('');
+      logoutButton.disabled = true;
+      try {
+        const { error } = await authClient.auth.signOut({ scope: 'local' });
+        if (error) showError('로그아웃 실패: ' + error.message);
+      } catch { showError('로그아웃 요청 실패.'); }
+      finally { logoutButton.disabled = false; }
+    });
   </script>
 </body>
 </html>
