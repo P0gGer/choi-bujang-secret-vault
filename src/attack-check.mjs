@@ -63,8 +63,27 @@ async function runStage2Checks(config) {
   ];
 }
 
+async function runStage3Checks(config) {
+  const app = new URL(config.publicAppUrl);
+  const results = [];
+  for (const [attackId, method, path] of [
+    ['anonymous_note_read','GET','/api/notes'],
+    ['anonymous_note_create','POST','/api/notes']
+  ]) {
+    const response = await fetch(new URL(path, app), {
+      method, redirect: 'error', signal: AbortSignal.timeout(10000),
+      ...(method === 'POST' ? {headers: {'Content-Type':'application/json'}, body: JSON.stringify({title:'',body:''})} : {})
+    });
+    const data = await response.json().catch(() => null);
+    results.push({attackId, expected:'인증 없이 요청하면 401 또는 403 JSON 오류',
+      observed: 'HTTP ' + response.status + ', JSON 오류 ' + (typeof data?.error === 'string' ? '있음' : '없음')});
+  }
+  return results;
+}
+
 export async function runAttackChecks(config) {
   if (config.step === 1) return runStage1Checks(config);
   if (config.step === 2) return runStage2Checks(config);
+  if (config.step === 3) return runStage3Checks(config);
   throw new Error('Unsupported stage');
 }
