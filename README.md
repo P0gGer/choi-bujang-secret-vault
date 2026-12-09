@@ -97,3 +97,19 @@ A 계정으로 로그인하여 새 가상 메모를 추가, 조회, 수정, 삭�
 6. npm run bundle은 실제 비로그인 앱 API와 공개용 키의 직접 Data API 요청을 기록한다. A/B 인증 요청과 심판 검증은 별도 시험으로 확인한다.
 
 소유권 정책과 테이블 권한은 DB에서 확인했으며, 최종 배포 및 A/B 교차 접근 시험은 별도로 확인한다. 이전 공개 이력은 이번 변경으로 삭제되지 않는다.
+
+
+## 5단계 저장점 — 자료 요청을 서버 한곳으로 모으기
+
+- 브라우저 메모 CRUD는 기존 Vercel 서버 API만 호출한다. Supabase Auth 로그인은 유지한다.
+- public.notes의 PUBLIC, anon, authenticated 권한을 모두 회수했다. 적용 전후 role_table_grants 및 has_table_privilege 조회로 확인했다.
+- 기존 RLS 정책 네 개와 서버 전용 역할 권한, 가상 메모 다섯 건을 유지한다.
+- 서버 인증 및 소유권 검사는 변경하지 않았다. originalApiUrl에는 쿼리 없는 원본 REST 경로를 기록한다.
+- 공개용 로그인 키는 현재 화면에 남아 있다. 서버 전용 키를 브라우저에 넣지 않는다.
+
+### 다시 실행 및 검증
+
+npm run build -- --local, npm run test:r5, node --check src/attack-check.mjs를 실행한다.
+배포 후 A/B 본인 자료 CRUD, 상대 자료 접근 거부, 비로그인 API 거부, 원본 Data API 권한 거부를 확인한다.
+npm run bundle은 실제 비로그인 앱 API 및 공개용 키 직접 Data API 응답을 기록한다.
+권한 회수 후의 실제 앱 동작과 심판 판정은 별도 시험이 필요하다. 이전 공개 이력은 삭제되지 않는다.
