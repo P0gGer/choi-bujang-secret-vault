@@ -75,3 +75,25 @@ A 계정으로 로그인하여 새 가상 메모를 추가, 조회, 수정, 삭�
 삭제한 메모의 조회는 404여야 한다. 비로그인 자료 요청은 401 JSON 오류여야 한다.
 배포 정보와 보안 헤더를 확인한다. npm run bundle은 실제 비로그인 요청 결과를 기록한다.
 로그인 및 로그아웃은 앞선 로컬 화면에서 확인했다. 운영 API CRUD와 심판 토큰 검증 결과는 별도 시험이 필요하다.
+
+
+## 4단계 저장점 — 내 자료만 보기
+
+- 기존 가상 메모 네 건을 A 소유로 지정하고 B 소유 가상 시험 메모 한 건을 추가했다.
+- 검증된 사용자 ID로 목록과 개별 행을 제한한다. 수정과 삭제는 메모 ID와 owner_id가 모두 일치할 때만 수행한다.
+- 생성 시 서버가 확인한 ID만 owner_id에 저장하며, 본문 owner_id 지정 요청은 거부한다. 수정은 제목과 본문만 변경한다.
+- public.notes의 PUBLIC, anon, authenticated 기존 권한을 회수하고 authenticated에는 SELECT, INSERT, UPDATE, DELETE만 부여했다.
+- RLS 네 정책은 SELECT/DELETE의 USING, INSERT의 WITH CHECK, UPDATE의 USING과 WITH CHECK 모두 auth.uid() = owner_id로 제한한다.
+- 적용 후 권한과 정책을 조회하여 확인했다. 기존 가상 메모 5건과 소유자 배정은 유지한다.
+- 서버 전용 키는 RLS를 우회할 수 있으므로 서버 API에서도 소유권을 독립적으로 검사한다.
+
+### 다시 실행 및 검증
+
+1. npm run build -- --local, npm run test:r5, node --check api/notes.js 실행.
+2. A와 B로 각각 로그인하여 본인 목록과 새 시험 메모의 CRUD를 확인한다.
+3. 상대방 메모에 대한 개별 GET/PUT/DELETE는 404로 거부되고 소유자 변경 본문은 403이어야 한다.
+4. 비로그인 앱 API는 401 JSON 오류, 공개용 키만 사용한 직접 Data API는 권한 거부여야 한다.
+5. /aleph.json의 단계와 커밋, 첫 화면 보안 헤더를 확인한다.
+6. npm run bundle은 실제 비로그인 앱 API와 공개용 키의 직접 Data API 요청을 기록한다. A/B 인증 요청과 심판 검증은 별도 시험으로 확인한다.
+
+소유권 정책과 테이블 권한은 DB에서 확인했으며, 최종 배포 및 A/B 교차 접근 시험은 별도로 확인한다. 이전 공개 이력은 이번 변경으로 삭제되지 않는다.
