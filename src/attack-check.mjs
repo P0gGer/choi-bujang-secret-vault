@@ -83,7 +83,9 @@ async function runStage3Checks(config) {
 
 async function runStage4Checks(config) {
   const results = await runStage3Checks(config);
-  const endpoint = new URL('/rest/v1/notes?select=id&limit=1', config.identityProvider.issuer);
+  const endpoint = new URL(config.originalApiUrl ?? new URL('/rest/v1/notes', config.identityProvider.issuer));
+  endpoint.searchParams.set('select', 'id');
+  endpoint.searchParams.set('limit', '1');
   const response = await fetch(endpoint, {
     headers: { apikey: 'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq' },
     redirect: 'error', signal: AbortSignal.timeout(10000)
@@ -101,6 +103,6 @@ export async function runAttackChecks(config) {
   if (config.step === 1) return runStage1Checks(config);
   if (config.step === 2) return runStage2Checks(config);
   if (config.step === 3) return runStage3Checks(config);
-  if (config.step === 4) return runStage4Checks(config);
+  if (config.step === 4 || config.step === 5) return runStage4Checks(config);
   throw new Error('Unsupported stage');
 }
