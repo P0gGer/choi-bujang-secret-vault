@@ -43,26 +43,28 @@ export default async function handler(req, res) {
     });
     const table = db.from('notes');
     if (req.method === 'GET' && id === undefined) {
-      // Existing ownerless fictional samples stay visible to signed-in users.
       const { data, error } = await table.select('id,title,content')
-        .or('owner_id.is.null,owner_id.eq.' + user.userId).order('id');
+        .eq('owner_id', user.userId).order('id');
       if (error) throw error;
       return res.status(200).json({ notes: data.map(output) });
     }
-    // Stage 3 verifies identity. Per-note ownership enforcement is stage 4.
+    // Restrict each operation to the verified identity, including judge identities.
     if (req.method === 'GET') {
-      const { data, error } = await table.select('id,title,content').eq('id', id).maybeSingle();
+      const { data, error } = await table.select('id,title,content').eq('id', id).eq('owner_id', user.userId).maybeSingle();
       if (error) throw error;
       return data ? res.status(200).json(output(data)) : res.status(404).json({ error: '메모 없음' });
     }
     if (req.method === 'DELETE') {
-      const { data, error } = await table.delete().eq('id', id).select('id').maybeSingle();
+      const { data, error } = await table.delete().eq('id', id).eq('owner_id', user.userId).select('id').maybeSingle();
       if (error) throw error;
       return data ? res.status(200).json({ id: data.id }) : res.status(404).json({ error: '메모 없음' });
     }
     let input = req.body;
     if (typeof input === 'string') {
       try { input = JSON.parse(input); } catch { return res.status(400).json({ error: '잘못된 JSON' }); }
+    }
+    if (input && typeof input === 'object' && Object.hasOwn(input, 'owner_id')) {
+      return res.status(403).json({ error: '소유자 변경은 허용되지 않습니다.' });
     }
     if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 200
         || typeof input.body !== 'string' || input.body.length > 10000) {
@@ -79,7 +81,7 @@ export default async function handler(req, res) {
       return res.status(201).json({ id: data.id });
     }
     const { data, error } = await table.update({ title: input.title, content: input.body })
-      .eq('id', id).select('id,title,content').maybeSingle();
+      .eq('id', id).eq('owner_id', user.userId).select('id,title,content').maybeSingle();
     if (error) throw error;
     return data ? res.status(200).json(output(data)) : res.status(404).json({ error: '메모 없음' });
   } catch {
