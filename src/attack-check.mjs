@@ -81,9 +81,26 @@ async function runStage3Checks(config) {
   return results;
 }
 
+async function runStage4Checks(config) {
+  const results = await runStage3Checks(config);
+  const endpoint = new URL('/rest/v1/notes?select=id&limit=1', config.identityProvider.issuer);
+  const response = await fetch(endpoint, {
+    headers: { apikey: 'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq' },
+    redirect: 'error', signal: AbortSignal.timeout(10000)
+  });
+  const data = await response.json().catch(() => null);
+  results.push({
+    attackId: 'anonymous_data_api_read',
+    expected: '비로그인 공개용 키로 직접 메모 조회 거부',
+    observed: 'HTTP ' + response.status + ', 반환 행 ' + (Array.isArray(data) ? data.length : '없음')
+  });
+  return results;
+}
+
 export async function runAttackChecks(config) {
   if (config.step === 1) return runStage1Checks(config);
   if (config.step === 2) return runStage2Checks(config);
   if (config.step === 3) return runStage3Checks(config);
+  if (config.step === 4) return runStage4Checks(config);
   throw new Error('Unsupported stage');
 }
