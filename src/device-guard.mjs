@@ -45,7 +45,7 @@ export async function requireDevice(db, user, req, path) {
   const {data:device,error} = await db.from('stage11_devices')
     .select('id,owner_id,public_jwk,status,approved_at,expires_at').eq('id',id).eq('owner_id',user.userId).maybeSingle();
   if (error) throw error;
-  if (!device || !verifyProof({req,path,device})) return false;
+  if (!device || device.owner_id !== user.userId || !verifyProof({req,path,device})) return false;
   // The unique pair is consumed before the protected operation; concurrent replay fails.
   const result = await db.from('stage11_request_nonces').insert({device_id:id,nonce:req.headers['x-device-nonce']});
   if (result.error?.code === '23505') return false;

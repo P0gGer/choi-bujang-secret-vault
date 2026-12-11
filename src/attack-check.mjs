@@ -176,9 +176,11 @@ export async function runAttackChecks(config) {
   if (config.step === 4 || config.step === 5) return runStage4Checks(config);
   if (config.step === 6 || config.step === 7 || config.step === 8) return runStage6Checks(config.step);
   if (config.step === 9) return runStage9Checks();
-  if (config.step === 10) {
+  if (config.step === 10 || config.step === 11) {
     await import('../scripts/policy-restore-test.mjs');
-    return [...await runStage9Checks(), { attackId: 'policy_restore_fixture', expected: '검증된 정책 사본의 격리 복원 및 소유권 모형 검사', observed: '로컬 정책 복원 시험 통과' }];
+    const results=[...await runStage9Checks(), { attackId: 'policy_restore_fixture', expected: '검증된 정책 사본의 격리 복원 및 소유권 모형 검사', observed: '로컬 정책 복원 시험 통과' }];
+    if(config.step===11){const {checkDevices}=await import('../scripts/device-test.mjs');results.push(...await checkDevices());}
+    return results;
   }
   throw new Error('Unsupported stage');
 }

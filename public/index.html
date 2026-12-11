@@ -72,7 +72,7 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script type="module">
-    import { canonicalJson, proofMessage } from '/device-proof.mjs';
+    import { signedHeaders } from '/device-proof.mjs';
     const form = document.querySelector('#login-form');
     const status = document.querySelector('#auth-status');
     const errorBox = document.querySelector('#auth-error');
@@ -97,9 +97,6 @@
     const deviceRequest = document.querySelector('#device-request');
     const deviceRefresh = document.querySelector('#device-refresh');
     const offlineStatus = document.querySelector('#offline-status');
-    const encoder = new TextEncoder();
-    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))), b => b.toString(16).padStart(2,'0')).join('');
-    const b64url = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     function lock() {
       opened = false;
       signedIn.hidden = true;
@@ -122,7 +119,6 @@
     }
     window.addEventListener('online', updateOnline);
     window.addEventListener('offline', updateOnline);
-    updateOnline();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
     const noteForm = document.querySelector('#note-form');
     const noteTitle = document.querySelector('#note-title');
@@ -130,6 +126,7 @@
     const saveNote = document.querySelector('#save-note');
     const cancelEdit = document.querySelector('#cancel-edit');
     const noteStatus = document.querySelector('#note-status');
+    updateOnline();
 
     function clearEdit() {
       editId = null;
@@ -142,12 +139,7 @@
       let proof = {};
       if (!path.startsWith('/api/device')) {
         if (!deviceKey || device?.status !== 'approved' || !navigator.onLine) throw new Error('기기 승인이 필요합니다.');
-        const timestamp = String(Date.now()), nonce = crypto.randomUUID();
-        const id = device.id, key = deviceKey;
-        const message = proofMessage({deviceId:id, method, path, timestamp, nonce,
-          tokenHash:await digest(authorization), bodyHash:await digest(canonicalJson(input))});
-        const signature = await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'}, key, encoder.encode(message));
-        proof = {'x-device-id':id,'x-device-time':timestamp,'x-device-nonce':nonce,'x-device-signature':b64url(signature)};
+        proof = await signedHeaders({deviceId:device.id,method,path,authorization,body:input,key:deviceKey});
       }
       const response = await fetch(path, {
         method, cache: 'no-store',
@@ -267,6 +259,22 @@
         deviceRequest.disabled=!!device && !['revoked','expired'].includes(device.status);
       }
     }
+    // Revocation or expiry hides already displayed data as well as denying new requests.
+    setInterval(async ()=>{
+      if (!opened || !activeSession || !device || deviceBusy) return;
+      const stamp=revision, id=device.id;
+      try {
+        const result=await request(activeSession,'/api/device?id='+encodeURIComponent(id));
+        if (stamp!==revision || device?.id!==id) return;
+        device=result;
+        if (result.status!=='approved') {
+          ++revision; lock(); deviceStatus.textContent='서버 승인 상태: '+result.status;
+          deviceRequest.disabled=!['revoked','expired'].includes(result.status);
+        }
+      } catch {
+        if(stamp===revision){++revision;lock();deviceStatus.textContent='서버 승인 확인 실패. 다시 확인하세요.';}
+      }
+    },30_000);
     deviceRefresh.addEventListener('click',()=>void checkApproval());
     deviceRequest.addEventListener('click',async ()=>{
       if (!activeSession || deviceBusy || !navigator.onLine) return;
@@ -302,6 +310,11 @@
       status.textContent=session?'로그인 완료 · 기기 승인 필요':'로그인이 필요합니다.';
       if (session && device) queueMicrotask(()=>void checkApproval());
     }
+    // Remove only legacy session entries belonging to this app, never persist new ones.
+    try {
+      localStorage.removeItem('sb-msdasrovpwvkgeimymxz-auth-token');
+      localStorage.removeItem('sb-msdasrovpwvkgeimymxz-auth-token-code-verifier');
+    } catch {}
     try {
       authClient = window.supabase.createClient(
         'https://msdasrovpwvkgeimymxz.supabase.co',
