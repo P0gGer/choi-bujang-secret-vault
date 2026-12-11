@@ -43,8 +43,7 @@ function allowedResource(request) {
     if (service === 'notes' && ['GET', 'PUT', 'DELETE'].includes(method)
         && route === method + ' ' + notes + '/:id' && oneId(notes)) return true;
     if (service === 'announcements' && method === 'GET'
-        && ((path === announcements && route === 'GET ' + announcements)
-          || (route === 'GET ' + announcements + '/:id' && oneId(announcements)))) return true;
+        && path === announcements && route === 'GET ' + announcements) return true;
   }
   return false;
 }
