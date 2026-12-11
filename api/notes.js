@@ -25,6 +25,15 @@ export default async function handler(req, res) {
   }
   if (!user) return res.status(401).json({ error: '유효하지 않은 로그인 토큰입니다.' });
 
+  const reject = (status, reason, error) => {
+    console.warn('note_access_denied', reason);
+    return res.status(status).json({ error, reasonCode: reason });
+  };
+  // noteId is supplied by the existing Vercel path rewrite.
+  // Never select a different owner, zone or function using query parameters.
+  if (Object.keys(req.query ?? {}).some(key => key !== 'noteId')) {
+    return reject(403, 'query_not_allowed', '허용되지 않은 요청');
+  }
   const id = req.query?.noteId;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (id !== undefined && (typeof id !== 'string' || !uuid.test(id))) {
@@ -52,19 +61,20 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const { data, error } = await table.select('id,title,content').eq('id', id).eq('owner_id', user.userId).maybeSingle();
       if (error) throw error;
-      return data ? res.status(200).json(output(data)) : res.status(404).json({ error: '메모 없음' });
+      return data ? res.status(200).json(output(data)) : reject(404, 'note_not_found_or_not_owned', '메모 없음');
     }
     if (req.method === 'DELETE') {
       const { data, error } = await table.delete().eq('id', id).eq('owner_id', user.userId).select('id').maybeSingle();
       if (error) throw error;
-      return data ? res.status(200).json({ id: data.id }) : res.status(404).json({ error: '메모 없음' });
+      return data ? res.status(200).json({ id: data.id }) : reject(404, 'note_not_found_or_not_owned', '메모 없음');
     }
     let input = req.body;
     if (typeof input === 'string') {
       try { input = JSON.parse(input); } catch { return res.status(400).json({ error: '잘못된 JSON' }); }
     }
-    if (input && typeof input === 'object' && Object.hasOwn(input, 'owner_id')) {
-      return res.status(403).json({ error: '소유자 변경은 허용되지 않습니다.' });
+    if (input && typeof input === 'object'
+        && Object.keys(input).some(key => !['title', 'body', ...(req.method === 'POST' ? ['id'] : [])].includes(key))) {
+      return reject(403, 'field_not_allowed', '허용되지 않은 자료 변경 요청');
     }
     if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 200
         || typeof input.body !== 'string' || input.body.length > 10000) {
@@ -83,7 +93,7 @@ export default async function handler(req, res) {
     const { data, error } = await table.update({ title: input.title, content: input.body })
       .eq('id', id).eq('owner_id', user.userId).select('id,title,content').maybeSingle();
     if (error) throw error;
-    return data ? res.status(200).json(output(data)) : res.status(404).json({ error: '메모 없음' });
+    return data ? res.status(200).json(output(data)) : reject(404, 'note_not_found_or_not_owned', '메모 없음');
   } catch {
     return res.status(503).json({ error: '자료 처리 실패' });
   }
