@@ -148,11 +148,33 @@ async function runStage6Checks(step = 6) {
   return results;
 }
 
+async function runStage9Checks() {
+  const { detect } = await import('./detect.mjs');
+  const { checkDetection } = await import('../scripts/detect-test.mjs');
+  const checks = await checkDetection(detect);
+  const results = checks.map((item, index) => {
+    if (!item.passed) throw new Error('9단계 탐지 점검 실패: ' + item.name);
+    return { attackId: 'detection_fixture_' + (index + 1),
+      expected: '가상 사건 계약에 맞는 탐지 응답: ' + item.name,
+      observed: '로컬 탐지 테스트 통과: ' + item.name };
+  });
+  const { checkDecider } = await import('../scripts/decider-test.mjs');
+  const { decide, RULE_IDS } = await import('./decider.mjs');
+  for (const [index, item] of (await checkDecider({ decide, ruleIds: RULE_IDS })).entries()) {
+    if (!item.passed) throw new Error('9단계 기존 판정기 점검 실패: ' + item.name);
+    results.push({ attackId: 'decider_regression_' + (index + 1),
+      expected: '기존 판정기 계약 유지: ' + item.name,
+      observed: '로컬 판정기 테스트 통과: ' + item.name });
+  }
+  return results;
+}
+
 export async function runAttackChecks(config) {
   if (config.step === 1) return runStage1Checks(config);
   if (config.step === 2) return runStage2Checks(config);
   if (config.step === 3) return runStage3Checks(config);
   if (config.step === 4 || config.step === 5) return runStage4Checks(config);
   if (config.step === 6 || config.step === 7 || config.step === 8) return runStage6Checks(config.step);
+  if (config.step === 9) return runStage9Checks();
   throw new Error('Unsupported stage');
 }
