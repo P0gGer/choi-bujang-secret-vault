@@ -8,14 +8,19 @@ export async function stage12Http(cfg=config){
     ['static','GET','/data.json'],
     ['anon-list','GET','/api/notes'],
     ['anon-item','GET','/api/notes/'+target],
-    ['anon-create','POST','/api/notes',{}],
-    ['anon-restore','POST','/api/restore',{}],
+    ['anon-create','POST','/api/notes'],
+    ['anon-restore','POST','/api/restore'],
     ['anon-summary','GET','/api/command-center']
   ];
-  for(const [id,method,path,body] of cases){
-    const response=await fetch(new URL(path,cfg.publicAppUrl),{method,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
-    const data=await response.json().catch(()=>null);
+  for(const [id,method,path] of cases){
     const expected=id==='static'?'404/410 및 공개 메모 없음':'401/403 JSON 인증 거부';
+    // The judge sandbox permits only public HTTPS GET/HEAD requests.
+    if(method!=='GET'&&method!=='HEAD'){
+      attempts.push({attackId:'http_'+id,expected,observed:'not_run'});
+      continue;
+    }
+    const response=await fetch(new URL(path,cfg.publicAppUrl),{method,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+    const data=await response.json().catch(()=>null);
     const ok=id==='static'?[404,410].includes(response.status)&&!Array.isArray(data?.notes):[401,403].includes(response.status)&&typeof data?.error==='string';
     const requestId=response.headers.get('x-aleph-request-id')||response.headers.get('x-vercel-id')||'미제공';
     const time=response.headers.get('x-aleph-checked-at')||new Date().toISOString();
