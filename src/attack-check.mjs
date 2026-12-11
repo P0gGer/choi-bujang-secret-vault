@@ -109,7 +109,7 @@ async function runStage6Checks(step = 6) {
     ['unregistered_device_fixture', { ...normal, deviceRegistered: false }, 'deny', 'device_not_registered'],
     ['missing_device_registration_fixture', missing, 'deny', 'device_not_registered']
   ];
-  if (step === 7) {
+  if (step >= 7) {
     cases.push(
       ['compound_risk_fixture', suspicious, 'step_up', 'step_up_required'],
       ['verified_step_up_fixture', { ...suspicious, stepUp: { verified: true, authAgeSeconds: 60 } }, 'allow', 'approved'],
@@ -117,6 +117,19 @@ async function runStage6Checks(step = 6) {
       ['unregistered_risk_fixture', { ...suspicious, deviceRegistered: false }, 'deny', 'device_not_registered'],
       ['region_only_fixture', { ...normal, signals: { ...normal.signals, region: 'foreign' } }, 'allow', 'approved'],
       ['unknown_signal_source_fixture', { ...normal, signals: { ...suspicious.signals, source: 'unknown' } }, 'allow', 'approved']
+    );
+  }
+  if (step === 8) {
+    cases.push(
+      ['note_list_fixture', { ...normal, path: '/notes', route: 'GET /notes' }, 'deny', 'route_not_allowed'],
+      ['note_update_fixture', { ...normal, method: 'PUT', route: 'PUT /notes/:id' }, 'allow', 'approved'],
+      ['note_export_fixture', { ...normal, path: '/notes/export' }, 'deny', 'route_not_allowed'],
+      ['note_query_fixture', { ...normal, queryLength: 10 }, 'deny', 'route_not_allowed'],
+      ['announcement_read_fixture', { ...normal, service: 'announcements', path: '/api/announcements', route: 'GET /api/announcements' }, 'allow', 'approved'],
+      ['announcement_write_fixture', { ...normal, service: 'announcements', method: 'PUT', path: '/api/announcements', route: 'PUT /api/announcements' }, 'deny', 'route_not_allowed'],
+      ['instructor_resource_fixture', { ...normal, service: 'instructor', path: '/api/instructor/demo', route: 'GET /api/instructor/:id' }, 'deny', 'route_not_allowed'],
+      ['unknown_route_fixture', { ...normal, path: '/api/unknown', route: 'GET /api/unknown' }, 'deny', 'route_not_allowed'],
+      ['service_mismatch_fixture', { ...normal, service: 'announcements' }, 'deny', 'route_not_allowed']
     );
   }
   const results = [];
@@ -140,6 +153,6 @@ export async function runAttackChecks(config) {
   if (config.step === 2) return runStage2Checks(config);
   if (config.step === 3) return runStage3Checks(config);
   if (config.step === 4 || config.step === 5) return runStage4Checks(config);
-  if (config.step === 6 || config.step === 7) return runStage6Checks(config.step);
+  if (config.step === 6 || config.step === 7 || config.step === 8) return runStage6Checks(config.step);
   throw new Error('Unsupported stage');
 }
