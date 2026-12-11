@@ -1,0 +1,11 @@
+{
+  "baselineCommit": "3ba1a1e19a89b2b4b01ffae449821cad83abfb4d",
+  "gitBlobs": {
+    "src/decider.mjs": "c60ea3b8bb6868399caeaa54ab4e3bf6c3bcc9e2",
+    "aleph.config.json": "e6d4d0cc8a8fb229526eaad16a5638c02a1f12a7"
+  },
+  "dbPolicy": {
+    "payload": "{\"grants\": [{\"role\": \"service_role\", \"table\": \"announcements\", \"privilege\": \"SELECT\"}, {\"role\": \"service_role\", \"table\": \"announcements\", \"privilege\": \"UPDATE\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"DELETE\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"INSERT\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"REFERENCES\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"SELECT\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"TRIGGER\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"TRUNCATE\"}, {\"role\": \"service_role\", \"table\": \"notes\", \"privilege\": \"UPDATE\"}], \"tables\": [{\"rls\": true, \"table\": \"announcements\", \"forceRls\": false}, {\"rls\": true, \"table\": \"notes\", \"forceRls\": false}], \"policies\": [{\"cmd\": \"DELETE\", \"name\": \"notes_delete_own\", \"check\": null, \"roles\": [\"authenticated\"], \"table\": \"notes\", \"using\": \"(( SELECT auth.uid() AS uid) = owner_id)\", \"permissive\": \"PERMISSIVE\"}, {\"cmd\": \"INSERT\", \"name\": \"notes_insert_own\", \"check\": \"(( SELECT auth.uid() AS uid) = owner_id)\", \"roles\": [\"authenticated\"], \"table\": \"notes\", \"using\": null, \"permissive\": \"PERMISSIVE\"}, {\"cmd\": \"SELECT\", \"name\": \"notes_select_own\", \"check\": null, \"roles\": [\"authenticated\"], \"table\": \"notes\", \"using\": \"(( SELECT auth.uid() AS uid) = owner_id)\", \"permissive\": \"PERMISSIVE\"}, {\"cmd\": \"UPDATE\", \"name\": \"notes_update_own\", \"check\": \"(( SELECT auth.uid() AS uid) = owner_id)\", \"roles\": [\"authenticated\"], \"table\": \"notes\", \"using\": \"(( SELECT auth.uid() AS uid) = owner_id)\", \"permissive\": \"PERMISSIVE\"}]}",
+    "sha256": "af7af1d241c4ef2a1d4cc4ec8aee408e1389332c60ae6eb889ffe67df5ba1212"
+  }
+}
