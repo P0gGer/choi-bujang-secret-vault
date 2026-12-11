@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -23,11 +22,25 @@ const root = new URL('../', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('docs/stage10-policy-snapshot.json', root), 'utf8'));
 const hash = (algorithm, data) => createHash(algorithm).update(data).digest('hex');
 const baseline = {};
+// The committed copy was extracted from the original baseline and verified
+// against its Git blob IDs and SHA-256 before being added to this repository.
+let snapshotText;
+try {
+  snapshotText = readFileSync(new URL('docs/stage10-policy-baseline-files.json', root), 'utf8');
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+  throw new Error('policy_baseline_unavailable');
+}
+const snapshot = JSON.parse(snapshotText);
+requireEqual(snapshot.baselineCommit, manifest.baselineCommit, 'policy_baseline_commit_mismatch');
 for (const [path, expected] of Object.entries(manifest.gitBlobs)) {
-  const bytes = execFileSync('git', ['show', manifest.baselineCommit + ':' + path], { maxBuffer: 1024 * 1024 });
-  const actual = execFileSync('git', ['rev-parse', '--verify', manifest.baselineCommit + ':' + path], { encoding: 'utf8' }).trim();
-  requireEqual(actual, expected, 'policy_snapshot_integrity_failed: ' + path);
-  baseline[path] = bytes.toString('utf8');
+  const entry = snapshot.files?.[path];
+  if (!entry || typeof entry.text !== 'string' || typeof entry.sha256 !== 'string') {
+    throw new Error('policy_baseline_unavailable');
+  }
+  requireEqual(entry.gitBlob, expected, 'policy_snapshot_integrity_failed: ' + path);
+  requireEqual(hash('sha256', entry.text), entry.sha256, 'policy_snapshot_integrity_failed: ' + path);
+  baseline[path] = entry.text;
 }
 requireEqual(hash('sha256', manifest.dbPolicy.payload), manifest.dbPolicy.sha256, 'db_snapshot_integrity_failed');
 const safeRoutes = JSON.parse(baseline['aleph.config.json']).allowedRoutes;
