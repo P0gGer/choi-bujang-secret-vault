@@ -1,12 +1,15 @@
-import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {signedHeaders} from '../public/device-proof.mjs';
 import {verifyProof,requireDevice,normalizePublicKey} from '../src/device-guard.mjs';
 
+function requireEqual(actual, expected, label) {
+  if (!Object.is(actual, expected)) throw new Error(label || 'device fixture equality failed');
+}
+
 export async function checkDevices(){
   const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
-  assert.equal(keys.privateKey.extractable,false);
+  requireEqual(keys.privateKey.extractable,false);
   const now=Date.now(), id=crypto.randomUUID(), owner=crypto.randomUUID(), path='/api/notes/'+crypto.randomUUID();
   const device={id,owner_id:owner,public_jwk:normalizePublicKey(await crypto.subtle.exportKey('jwk',keys.publicKey)),status:'approved',approved_at:new Date(now).toISOString(),expires_at:new Date(now+600000).toISOString()};
   const authorization='local-fixture-authorization', body={title:'fixture',body:'original'};
@@ -18,11 +21,11 @@ export async function checkDevices(){
     if(table==='stage11_devices'){
       const filters={};const chain={select(){return chain},eq(k,v){filters[k]=v;return chain},async maybeSingle(){return {data:filters.id===id&&filters.owner_id===owner?device:null,error:null}}};return chain;
     }
-    assert.equal(table,'stage11_request_nonces');
+    requireEqual(table,'stage11_request_nonces');
     return {async insert(row){const k=row.device_id+':'+row.nonce;if(used.has(k))return {error:{code:'23505'}};used.add(k);return {error:null}}};
   }};
   const results=[];
-  const check=(id,expected,actual)=>{assert.equal(actual,expected,id);results.push({attackId:id,expected:expected?'로컬 서명 검증 허용':'로컬 서명 검증 거부',observed:actual?'허용':'거부'});};
+  const check=(id,expected,actual)=>{requireEqual(actual,expected,id);results.push({attackId:id,expected:expected?'로컬 서명 검증 허용':'로컬 서명 검증 거부',observed:actual?'허용':'거부'});};
   check('signed_request',true,verify());
   check('unsigned_request',false,verify({...req,headers:{authorization}}));
   check('path_tampering',false,verify(req,path+'-changed'));
@@ -31,7 +34,7 @@ export async function checkDevices(){
   check('pending_or_revoked_device',false,verify(req,path,{...device,status:'pending'})||verify(req,path,{...device,status:'revoked'}));
   check('expired_device_or_stale_request',false,verify(req,path,{...device,expires_at:new Date(now-1).toISOString()})||verifyProof({req,path,device,now:now+61000}));
   check('wrong_device_owner',false,await requireDevice(db,{userId:crypto.randomUUID()},req,path));
-  assert.equal(await requireDevice(db,{userId:owner},req,path),true);
+  requireEqual(await requireDevice(db,{userId:owner},req,path),true);
   check('replayed_request',false,await requireDevice(db,{userId:owner},req,path));
   return results;
 }
