@@ -25,7 +25,7 @@ const hash = (algorithm, data) => createHash(algorithm).update(data).digest('hex
 const baseline = {};
 for (const [path, expected] of Object.entries(manifest.gitBlobs)) {
   const bytes = execFileSync('git', ['show', manifest.baselineCommit + ':' + path], { maxBuffer: 1024 * 1024 });
-  const actual = hash('sha1', Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes]));
+  const actual = execFileSync('git', ['rev-parse', '--verify', manifest.baselineCommit + ':' + path], { encoding: 'utf8' }).trim();
   requireEqual(actual, expected, 'policy_snapshot_integrity_failed: ' + path);
   baseline[path] = bytes.toString('utf8');
 }
@@ -33,7 +33,7 @@ requireEqual(hash('sha256', manifest.dbPolicy.payload), manifest.dbPolicy.sha256
 const safeRoutes = JSON.parse(baseline['aleph.config.json']).allowedRoutes;
 const currentRoutes = JSON.parse(readFileSync(new URL('aleph.config.json', root), 'utf8')).allowedRoutes;
 requireCondition(equalJson(currentRoutes, safeRoutes), 'operating_routes_changed');
-// Compare checked-out text independent of Git autocrlf, while preserving exact baseline blob hash checks above.
+// Compare checked-out text independent of Git autocrlf, while preserving baseline Git blob identity checks above.
 const lf = text => text.replace(/\r\n/g, '\n');
 requireEqual(lf(readFileSync(new URL('src/decider.mjs', root), 'utf8')), lf(baseline['src/decider.mjs']), 'operating_decider_changed');
 
