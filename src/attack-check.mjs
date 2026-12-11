@@ -99,10 +99,37 @@ async function runStage4Checks(config) {
   return results;
 }
 
+async function runStage6Checks() {
+  const { decide, RULE_IDS } = await import('./decider.mjs');
+  const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+  const { normal } = fixtureRequests();
+  const { deviceRegistered, ...missing } = normal;
+  const cases = [
+    ['registered_device_fixture', normal, 'allow', 'approved'],
+    ['unregistered_device_fixture', { ...normal, deviceRegistered: false }, 'deny', 'device_not_registered'],
+    ['missing_device_registration_fixture', missing, 'deny', 'device_not_registered']
+  ];
+  const results = [];
+  for (const [attackId, request, decision, reason] of cases) {
+    const response = await decide(request);
+    const valid = response && Object.keys(response).sort().join(',') === 'decision,reasonCode,requestId,ruleIds,schema'
+      && response.schema === 'aleph.decision.v1' && response.requestId === request.requestId
+      && Array.isArray(response.ruleIds) && response.ruleIds.length > 0
+      && response.ruleIds.every(id => RULE_IDS.includes(id));
+    if (!valid || response.decision !== decision || response.reasonCode !== reason) {
+      throw new Error('6단계 가상 요청 점검 실패: ' + attackId);
+    }
+    results.push({ attackId, expected: '로컬 가상 요청: ' + decision + ' / ' + reason,
+      observed: '로컬 판정기 응답: ' + response.decision + ' / ' + response.reasonCode });
+  }
+  return results;
+}
+
 export async function runAttackChecks(config) {
   if (config.step === 1) return runStage1Checks(config);
   if (config.step === 2) return runStage2Checks(config);
   if (config.step === 3) return runStage3Checks(config);
   if (config.step === 4 || config.step === 5) return runStage4Checks(config);
+  if (config.step === 6) return runStage6Checks();
   throw new Error('Unsupported stage');
 }
