@@ -1,7 +1,8 @@
 import {pathToFileURL} from 'node:url';
-import config from '../aleph.config.json' with {type:'json'};
+import {readFileSync} from 'node:fs';
 const target='00000000-0000-4000-8000-000000000005';
-export async function stage12Http(cfg=config){
+export async function stage12Http(cfg){
+  if(cfg===undefined)cfg=JSON.parse(readFileSync(new URL('../aleph.config.json',import.meta.url),'utf8'));
   const attempts=[];
   const cases=[
     ['static','GET','/data.json'],
