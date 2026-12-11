@@ -1,3 +1,4 @@
+import { requireDevice } from '../src/device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
@@ -35,6 +36,7 @@ export default async function handler(req, res) {
         || Object.keys(input).some(key => !['id', 'title', 'body'].includes(key))) {
       return reject(400, 'invalid_input');
     }
+    if (!await requireDevice(db,user,req,'/api/admin-announcements')) return reject(403,'device_proof_required');
     const { data, error } = await db.from('announcements')
       .update({ title: input.title, content: input.body, updated_at: new Date().toISOString() })
       .eq('id', input.id).select('id,title,content').maybeSingle();

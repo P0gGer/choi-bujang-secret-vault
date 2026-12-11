@@ -1,3 +1,4 @@
+import { requireDevice } from '../src/device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
@@ -50,6 +51,7 @@ export default async function handler(req, res) {
     db ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
+    if (!await requireDevice(db,user,req,id === undefined ? '/api/notes' : '/api/notes/' + id)) return reject(403,'device_proof_required','기기 승인 및 요청 서명이 필요합니다.');
     const table = db.from('notes');
     if (req.method === 'GET' && id === undefined) {
       const { data, error } = await table.select('id,title,content')

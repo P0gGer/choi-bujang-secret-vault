@@ -1,3 +1,4 @@
+import { requireDevice } from '../src/device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
@@ -36,6 +37,7 @@ export default async function handler(req, res) {
     db ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
+    if (!await requireDevice(db,user,req,'/api/restore')) return fail(403,'device_proof_required');
     // The stored backup owner must match the cryptographically verified caller.
     // No user-controlled owner, content, hash, or replacement policy is accepted.
     const { data, error } = await db.rpc('stage10_restore_b', {

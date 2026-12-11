@@ -1,3 +1,4 @@
+import { requireDevice } from '../src/device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
@@ -22,6 +23,7 @@ export default async function handler(req, res) {
     db ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
+    if (!await requireDevice(db,user,req,'/api/announcements')) return reject(403,'device_proof_required');
     const { data, error } = await db.from('announcements').select('id,title,content').order('id');
     if (error) return reject(503, 'storage_unavailable');
     return res.status(200).json({ announcements: data.map(row => ({
