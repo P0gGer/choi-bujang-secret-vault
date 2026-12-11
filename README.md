@@ -113,3 +113,19 @@ npm run build -- --local, npm run test:r5, node --check src/attack-check.mjs를 
 배포 후 A/B 본인 자료 CRUD, 상대 자료 접근 거부, 비로그인 API 거부, 원본 Data API 권한 거부를 확인한다.
 npm run bundle은 실제 비로그인 앱 API 및 공개용 키 직접 Data API 응답을 기록한다.
 권한 회수 후의 실제 앱 동작과 심판 판정은 별도 시험이 필요하다. 이전 공개 이력은 삭제되지 않는다.
+
+
+## 6단계 저장점 — 등록한 기기만 허용
+
+- docs/DECIDER_REQUEST.md 계약에 따라 deviceRegistered가 정확히 true인 요청만 허용한다.
+- 미등록 또는 누락은 deny / device_not_registered로 거부한다. RULE_IDS에는 device_registered만 둔다.
+- 기존 자료실, 서버 인증·소유권 검사, DB는 변경하지 않는다. 개인키나 인증서를 새로 만들지 않는다.
+
+### 다시 실행 및 검증
+
+1. npm install 실행: 기존 작업 환경에서 성공 및 감사 취약점 0개 보고 확인.
+2. npm run decider:test 실행: 등록 기기 정상 요청과 미등록 기기 가상 요청 모두 통과 확인.
+3. npm run bundle 실행: 등록, 미등록, 등록 여부 누락의 가상 판정 결과 기록.
+4. 기존 자료실 동작 확인 후 운영 포털에 제출한다.
+
+로컬 시험은 실제 mTLS 통로, 기기와 사용자 결합 검증 또는 심판 통과 증거가 아니다. 운영 엔진과 심판이 별도로 검증한다.
