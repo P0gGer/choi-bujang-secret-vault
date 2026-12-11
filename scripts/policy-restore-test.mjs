@@ -52,7 +52,7 @@ requireEqual(lf(readFileSync(new URL('src/decider.mjs', root), 'utf8')), lf(base
 
 // Isolated in-memory policy copy; never execute SQL or change production files.
 const safe = JSON.parse(manifest.dbPolicy.payload);
-const trial = structuredClone(safe);
+const trial = JSON.parse(JSON.stringify(safe));
 const policy = trial.policies.find(p => p.name === 'notes_select_own');
 requireCondition(Boolean(policy), 'notes_select_own policy missing');
 const before = policy.using;
@@ -60,7 +60,7 @@ policy.using = 'true';
 console.log('복원 기준:', manifest.baselineCommit);
 console.log('시험 정책 변경 범위: notes_select_own.using');
 console.log(JSON.stringify({ before, after: policy.using }));
-const restored = structuredClone(safe);
+const restored = JSON.parse(JSON.stringify(safe));
 requireCondition(equalJson(restored, safe), 'policy_restore_mismatch');
 requireCondition(!equalJson(trial, restored), 'trial_policy_not_changed');
 // Local model of the server ownership predicate, not a live database test.
