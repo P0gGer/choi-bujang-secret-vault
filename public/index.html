@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BYTE BACK | 점령된 자료실</title>
+  <title>BYTE BACK | 나의 자료실</title>
+  <meta name="theme-color" content="#101a28">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #101a28; color: #ecf4ff; }
@@ -30,8 +33,8 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 5단계 서버 경유</div>
-    <h1>점령된 자료실</h1>
+    <div class="eyebrow">BYTE BACK · 11단계 안전 접속</div>
+    <h1>나의 자료실</h1>
     <p>자료를 데이터베이스에서 불러옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
     <div class="notice">모든 메모 요청은 서버 API를 거칩니다. 로그인과 소유권 검사를 유지하며 자료 저장소 직접 접근을 차단합니다. 실제 개인정보를 입력하지 마세요.</div>
     <form id="login-form">
@@ -41,8 +44,20 @@
     </form>
     <p id="auth-status" role="status">로그인 상태를 확인하는 중입니다.</p>
     <p id="auth-error" role="alert"></p>
+    <p id="offline-status" role="status">인터넷 연결이 필요합니다. 오프라인에서는 자료를 표시하지 않습니다.</p>
+    <p>앱 설치만으로 기기 등록이나 승인이 완료되는 것은 아닙니다.</p>
+    <section id="device-panel" hidden>
+      <h2>기기 승인</h2>
+      <p id="device-status" role="status">승인 요청이 필요합니다.</p>
+      <p id="device-id"></p>
+      <div class="actions">
+        <button id="device-request" type="button">기기 승인 요청</button>
+        <button id="device-refresh" type="button" disabled>승인 상태 확인</button>
+        <button id="logout-button" type="button">로그아웃</button>
+      </div>
+      <p>새로고침 또는 로그아웃 후에는 새 승인 요청이 필요합니다. 운영자가 등록을 승인해야 합니다.</p>
+    </section>
     <section id="signed-in" hidden>
-      <button id="logout-button" type="button">로그아웃</button>
       <form id="note-form">
         <label>제목 <input id="note-title" maxlength="200" required></label>
         <label>본문 <textarea id="note-body" maxlength="10000" rows="4"></textarea></label>
@@ -57,6 +72,7 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script type="module">
+    import { canonicalJson, proofMessage } from '/device-proof.mjs';
     const form = document.querySelector('#login-form');
     const status = document.querySelector('#auth-status');
     const errorBox = document.querySelector('#auth-error');
@@ -71,6 +87,43 @@
     let revision = 0;
     let editId = null;
     let busy = false;
+    let device = null;
+    let deviceKey = null;
+    let deviceBusy = false;
+    let opened = false;
+    const devicePanel = document.querySelector('#device-panel');
+    const deviceStatus = document.querySelector('#device-status');
+    const deviceId = document.querySelector('#device-id');
+    const deviceRequest = document.querySelector('#device-request');
+    const deviceRefresh = document.querySelector('#device-refresh');
+    const offlineStatus = document.querySelector('#offline-status');
+    const encoder = new TextEncoder();
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))), b => b.toString(16).padStart(2,'0')).join('');
+    const b64url = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    function lock() {
+      opened = false;
+      signedIn.hidden = true;
+      list.replaceChildren();
+      clearEdit();
+      noteStatus.textContent = '';
+    }
+    function clearDevice() {
+      device = null;
+      deviceKey = null;
+      deviceId.textContent = '';
+      deviceRefresh.disabled = true;
+      deviceRequest.disabled = false;
+      deviceStatus.textContent = '승인 요청이 필요합니다.';
+      lock();
+    }
+    function updateOnline() {
+      offlineStatus.textContent = navigator.onLine ? '온라인 · 서버 확인이 필요합니다.' : '오프라인 · 보호 자료를 표시하지 않습니다.';
+      if (!navigator.onLine) { ++revision; lock(); }
+    }
+    window.addEventListener('online', updateOnline);
+    window.addEventListener('offline', updateOnline);
+    updateOnline();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
     const noteForm = document.querySelector('#note-form');
     const noteTitle = document.querySelector('#note-title');
     const noteBody = document.querySelector('#note-body');
@@ -85,16 +138,31 @@
       cancelEdit.hidden = true;
     }
     async function request(session, path, method = 'GET', input) {
+      const authorization = 'Bearer ' + session.access_token;
+      let proof = {};
+      if (!path.startsWith('/api/device')) {
+        if (!deviceKey || device?.status !== 'approved' || !navigator.onLine) throw new Error('기기 승인이 필요합니다.');
+        const timestamp = String(Date.now()), nonce = crypto.randomUUID();
+        const id = device.id, key = deviceKey;
+        const message = proofMessage({deviceId:id, method, path, timestamp, nonce,
+          tokenHash:await digest(authorization), bodyHash:await digest(canonicalJson(input))});
+        const signature = await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'}, key, encoder.encode(message));
+        proof = {'x-device-id':id,'x-device-time':timestamp,'x-device-nonce':nonce,'x-device-signature':b64url(signature)};
+      }
       const response = await fetch(path, {
         method, cache: 'no-store',
         headers: {
-          Authorization: 'Bearer ' + session.access_token,
+          Authorization: authorization, ...proof,
           ...(input === undefined ? {} : { 'Content-Type': 'application/json' })
         },
         ...(input === undefined ? {} : { body: JSON.stringify(input) })
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error((data?.error || '자료 요청 실패') + ' (HTTP ' + response.status + ')');
+      if (!response.ok) {
+        const error = new Error((data?.error || '자료 요청 실패') + ' (HTTP ' + response.status + ')');
+        error.status = response.status;
+        throw error;
+      }
       return data;
     }
     async function loadNotes(session, stamp) {
@@ -135,12 +203,14 @@
           return item;
         }));
         if (!data.notes.length) list.textContent = '메모가 없습니다.';
+        return true;
       } catch (error) {
-        if (stamp === revision) list.textContent = error.message;
+        if (stamp === revision) { lock(); deviceStatus.textContent = '자료 요청 거부: ' + error.message; }
+        return false;
       }
     }
     async function mutate(path, method, input) {
-      if (!activeSession || busy) return;
+      if (!activeSession || !opened || busy) return;
       const session = activeSession;
       const stamp = revision;
       busy = true;
@@ -153,7 +223,10 @@
           await loadNotes(session, stamp);
         }
       } catch (error) {
-        if (stamp === revision) noteStatus.textContent = error.message;
+        if (stamp === revision) {
+          if ([401,403].includes(error.status)) { lock(); deviceStatus.textContent = '접근 거부. 승인 상태를 다시 확인하세요.'; }
+          else noteStatus.textContent = error.message;
+        }
       } finally {
         busy = false;
         saveNote.disabled = false;
@@ -167,24 +240,73 @@
       void mutate(editId ? '/api/notes/' + encodeURIComponent(editId) : '/api/notes',
         editId ? 'PUT' : 'POST', input);
     });
-    function render(session) {
-      const previous = activeSession?.user?.id;
-      activeSession = session;
-      const stamp = ++revision;
-      form.hidden = Boolean(session);
-      signedIn.hidden = !session;
-      list.replaceChildren();
-      if (!session || previous !== session.user?.id) {
-        clearEdit();
-        noteStatus.textContent = '';
+    async function checkApproval() {
+      if (!activeSession || !device || deviceBusy) return;
+      const session=activeSession, stamp=++revision, id=device.id;
+      deviceBusy=true;
+      lock();
+      deviceRefresh.disabled=true;
+      try {
+        const result=await request(session, '/api/device?id=' + encodeURIComponent(id));
+        if (stamp!==revision || device?.id!==id) return;
+        device=result;
+        deviceStatus.textContent = '서버 승인 상태: ' + result.status;
+        if (result.status==='approved') {
+          // Do not reveal protected UI until a signed data request actually succeeds.
+          const ok=await loadNotes(session,stamp);
+          if (ok && stamp===revision && navigator.onLine) {
+            opened=true;
+            signedIn.hidden=false;
+          }
+        }
+      } catch (error) {
+        if (stamp===revision) deviceStatus.textContent='승인 확인 실패: '+error.message;
+      } finally {
+        deviceBusy=false;
+        deviceRefresh.disabled=!device;
+        deviceRequest.disabled=!!device && !['revoked','expired'].includes(device.status);
       }
-      status.textContent = session ? '로그인 완료' : '로그인이 필요합니다.';
-      if (session) void loadNotes(session, stamp);
+    }
+    deviceRefresh.addEventListener('click',()=>void checkApproval());
+    deviceRequest.addEventListener('click',async ()=>{
+      if (!activeSession || deviceBusy || !navigator.onLine) return;
+      const session=activeSession, stamp=++revision;
+      clearDevice();
+      deviceBusy=true;
+      deviceRequest.disabled=true;
+      try {
+        const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+        const publicKey=await crypto.subtle.exportKey('jwk',keys.publicKey);
+        const result=await request(session,'/api/device','POST',{publicKey});
+        if (stamp!==revision) return;
+        deviceKey=keys.privateKey;
+        device=result;
+        deviceId.textContent='승인 요청 ID: '+result.id;
+        deviceStatus.textContent='승인 대기 · 운영자 승인 후 상태 확인을 누르세요.';
+      } catch (error) {
+        if (stamp===revision) deviceStatus.textContent='승인 요청 실패: '+error.message;
+      } finally {
+        deviceBusy=false;
+        deviceRequest.disabled=!!device;
+        deviceRefresh.disabled=!device;
+      }
+    });
+    function render(session) {
+      const previous=activeSession?.user?.id;
+      activeSession=session;
+      ++revision;
+      form.hidden=Boolean(session);
+      devicePanel.hidden=!session;
+      lock();
+      if (!session || previous!==session.user?.id) clearDevice();
+      status.textContent=session?'로그인 완료 · 기기 승인 필요':'로그인이 필요합니다.';
+      if (session && device) queueMicrotask(()=>void checkApproval());
     }
     try {
       authClient = window.supabase.createClient(
         'https://msdasrovpwvkgeimymxz.supabase.co',
-        'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq'
+        'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq',
+        {auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}
       );
       authClient.auth.onAuthStateChange((_event, session) => render(session));
     } catch {
