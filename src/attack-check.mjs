@@ -208,10 +208,10 @@ export async function runAttackChecks(config) {
     }
     // Bundle v2 limits rows to 20. Group executed fixture outcomes; do not count them as HTTP or judge tests.
     return [...http,
-      {attackId:'decider_fixture_regression',expected:'로컬 판정기 계약 및 구역 회귀',observed:'가상 요청 '+local.length+'건 통과'},
-      {attackId:'detect_fixture_regression',expected:'로컬 폭주 탐지 경계 시험',observed:'가상 사건 '+detection.length+'종 통과'},
+      {attackId:'decider_fixture_regression',expected:'로컬 판정기 계약 및 구역 회귀',observed:'not_run'},
+      {attackId:'detect_fixture_regression',expected:'로컬 폭주 탐지 경계 시험',observed:'not_run'},
       {attackId:'device_fixture_regression',expected:'로컬 서명·회수·재전송 시험',observed:deviceObserved},
-      {attackId:'policy_restore_fixture',expected:'격리된 정책 복구 모형 검사',observed:policyObserved}
+      {attackId:'policy_restore_fixture',expected:'격리된 정책 복구 모형 검사',observed:'not_run'}
     ];
   }
   throw new Error('Unsupported stage');
