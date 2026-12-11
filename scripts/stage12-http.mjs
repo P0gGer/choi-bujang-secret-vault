@@ -19,14 +19,12 @@ export async function stage12Http(cfg){
       attempts.push({attackId:'http_'+id,expected,observed:'not_run'});
       continue;
     }
-    const response=await fetch(new URL(path,cfg.publicAppUrl),{method,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
-    const data=await response.json().catch(()=>null);
-    const ok=id==='static'?[404,410].includes(response.status)&&!Array.isArray(data?.notes):[401,403].includes(response.status)&&typeof data?.error==='string';
-    const requestId=response.headers.get('x-aleph-request-id')||response.headers.get('x-vercel-id')||'미제공';
-    const time=response.headers.get('x-aleph-checked-at')||new Date().toISOString();
-    const safeId=/^[a-zA-Z0-9:_./-]{1,128}$/.test(requestId)?requestId:'미제공';
-    const safeTime=Number.isFinite(Date.parse(time))?new Date(time).toISOString():new Date().toISOString();
-    attempts.push({attackId:'http_'+id,expected,observed:'HTTP '+response.status+' / '+(ok?'기대 일치':'기대 불일치')+' / 요청 '+safeId+' / '+safeTime});
+    const attackId='http_'+id;
+    const response=await fetch(new URL(path,cfg.publicAppUrl),{
+      method,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),
+      alephEvidence:{caseId:attackId,requestKey:'probe'}
+    });
+    attempts.push({attackId,expected,observed:'HTTP '+response.status});
   }
   const original=cfg.originalApiUrl;
   if(typeof original!=='string'||!original.startsWith('https://')||/[?#]/.test(original)){
@@ -34,10 +32,8 @@ export async function stage12Http(cfg){
     return attempts;
   }
   const endpoint=original+'?select=id&limit=1';
-  const response=await fetch(endpoint,{headers:{apikey:'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq'},redirect:'error',signal:AbortSignal.timeout(10000)});
-  const body=await response.json().catch(()=>null);
-  const ok=[401,403].includes(response.status)&&!Array.isArray(body);
-  attempts.push({attackId:'http_direct_data',expected:'원본 API 공개용 키 직접 조회 거부',observed:'HTTP '+response.status+' / '+(ok?'기대 일치':'기대 불일치')+' / '+new Date().toISOString()});
+  const response=await fetch(endpoint,{method:'GET',headers:{apikey:'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq'},redirect:'error',signal:AbortSignal.timeout(10000),alephEvidence:{caseId:'http_direct_data',requestKey:'probe'}});
+  attempts.push({attackId:'http_direct_data',expected:'원본 API 공개용 키 직접 조회 거부',observed:'HTTP '+response.status});
   return attempts;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
