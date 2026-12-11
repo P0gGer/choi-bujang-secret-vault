@@ -99,16 +99,26 @@ async function runStage4Checks(config) {
   return results;
 }
 
-async function runStage6Checks() {
+async function runStage6Checks(step = 6) {
   const { decide, RULE_IDS } = await import('./decider.mjs');
   const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
-  const { normal } = fixtureRequests();
+  const { normal, suspicious } = fixtureRequests();
   const { deviceRegistered, ...missing } = normal;
   const cases = [
     ['registered_device_fixture', normal, 'allow', 'approved'],
     ['unregistered_device_fixture', { ...normal, deviceRegistered: false }, 'deny', 'device_not_registered'],
     ['missing_device_registration_fixture', missing, 'deny', 'device_not_registered']
   ];
+  if (step === 7) {
+    cases.push(
+      ['compound_risk_fixture', suspicious, 'step_up', 'step_up_required'],
+      ['verified_step_up_fixture', { ...suspicious, stepUp: { verified: true, authAgeSeconds: 60 } }, 'allow', 'approved'],
+      ['stale_step_up_fixture', { ...suspicious, stepUp: { verified: true, authAgeSeconds: 901 } }, 'step_up', 'step_up_required'],
+      ['unregistered_risk_fixture', { ...suspicious, deviceRegistered: false }, 'deny', 'device_not_registered'],
+      ['region_only_fixture', { ...normal, signals: { ...normal.signals, region: 'foreign' } }, 'allow', 'approved'],
+      ['unknown_signal_source_fixture', { ...normal, signals: { ...suspicious.signals, source: 'unknown' } }, 'allow', 'approved']
+    );
+  }
   const results = [];
   for (const [attackId, request, decision, reason] of cases) {
     const response = await decide(request);
@@ -117,7 +127,7 @@ async function runStage6Checks() {
       && Array.isArray(response.ruleIds) && response.ruleIds.length > 0
       && response.ruleIds.every(id => RULE_IDS.includes(id));
     if (!valid || response.decision !== decision || response.reasonCode !== reason) {
-      throw new Error('6단계 가상 요청 점검 실패: ' + attackId);
+      throw new Error(step + '단계 가상 요청 점검 실패: ' + attackId);
     }
     results.push({ attackId, expected: '로컬 가상 요청: ' + decision + ' / ' + reason,
       observed: '로컬 판정기 응답: ' + response.decision + ' / ' + response.reasonCode });
@@ -130,6 +140,6 @@ export async function runAttackChecks(config) {
   if (config.step === 2) return runStage2Checks(config);
   if (config.step === 3) return runStage3Checks(config);
   if (config.step === 4 || config.step === 5) return runStage4Checks(config);
-  if (config.step === 6) return runStage6Checks();
+  if (config.step === 6 || config.step === 7) return runStage6Checks(config.step);
   throw new Error('Unsupported stage');
 }
