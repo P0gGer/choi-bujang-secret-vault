@@ -28,7 +28,12 @@ export async function stage12Http(cfg=config){
     const safeTime=Number.isFinite(Date.parse(time))?new Date(time).toISOString():new Date().toISOString();
     attempts.push({attackId:'http_'+id,expected,observed:'HTTP '+response.status+' / '+(ok?'기대 일치':'기대 불일치')+' / 요청 '+safeId+' / '+safeTime});
   }
-  const endpoint=new URL(cfg.originalApiUrl);endpoint.searchParams.set('select','id');endpoint.searchParams.set('limit','1');
+  const original=cfg.originalApiUrl;
+  if(typeof original!=='string'||!original.startsWith('https://')||/[?#]/.test(original)){
+    attempts.push({attackId:'http_direct_data',expected:'원본 API 공개용 키 직접 조회 거부',observed:'not_run'});
+    return attempts;
+  }
+  const endpoint=original+'?select=id&limit=1';
   const response=await fetch(endpoint,{headers:{apikey:'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq'},redirect:'error',signal:AbortSignal.timeout(10000)});
   const body=await response.json().catch(()=>null);
   const ok=[401,403].includes(response.status)&&!Array.isArray(body);
