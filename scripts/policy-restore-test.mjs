@@ -17,7 +17,9 @@ assert.equal(hash('sha256', manifest.dbPolicy.payload), manifest.dbPolicy.sha256
 const safeRoutes = JSON.parse(baseline['aleph.config.json']).allowedRoutes;
 const currentRoutes = JSON.parse(readFileSync(new URL('aleph.config.json', root), 'utf8')).allowedRoutes;
 assert.deepEqual(currentRoutes, safeRoutes, 'operating_routes_changed');
-assert.equal(readFileSync(new URL('src/decider.mjs', root), 'utf8'), baseline['src/decider.mjs'], 'operating_decider_changed');
+// Compare checked-out text independent of Git autocrlf, while preserving exact baseline blob hash checks above.
+const lf = text => text.replace(/\r\n/g, '\n');
+assert.equal(lf(readFileSync(new URL('src/decider.mjs', root), 'utf8')), lf(baseline['src/decider.mjs']), 'operating_decider_changed');
 
 // Isolated in-memory policy copy; never execute SQL or change production files.
 const safe = JSON.parse(manifest.dbPolicy.payload);
