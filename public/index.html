@@ -29,11 +29,17 @@
       .actions { display: flex; gap: 8px; margin-top: 12px; }
     #note-form { margin-top: 24px; }
     li span { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #command-center { margin-top: 32px; border-top: 1px solid #51667c; padding-top: 20px; }
+    #command-center p { overflow-wrap: anywhere; font-size: 14px; }
+    #command-center .actions { flex-wrap: wrap; }
+    .evidence-scroll { overflow-x: auto; }
+    #command-center table { border-collapse: collapse; font-size: 13px; width: 100%; }
+    #command-center th, #command-center td { border-bottom: 1px solid #51667c; padding: 9px; text-align: left; min-width: 84px; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 11단계 안전 접속</div>
+    <div class="eyebrow">BYTE BACK · 12단계 탈환 작전실</div>
     <h1>나의 자료실</h1>
     <p>자료를 데이터베이스에서 불러옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
     <div class="notice">모든 메모 요청은 서버 API를 거칩니다. 로그인과 소유권 검사를 유지하며 자료 저장소 직접 접근을 차단합니다. 실제 개인정보를 입력하지 마세요.</div>
@@ -69,10 +75,30 @@
       <p id="note-status" role="status"></p>
       <ul id="notes" aria-live="polite"></ul>
     </section>
+    <section id="command-center">
+      <h2>탈환 작전실</h2>
+      <p>운영 심판 41종: 0건 관측 · 41건 미실행/미확인. 자체 점검은 심판 판정이 아닙니다.</p>
+      <p id="center-device">기기·회수 상태: 미실행</p>
+      <p id="center-count" role="status">자체 API 점검 0/22건</p>
+      <div class="actions">
+        <button id="center-anon" type="button">무인증 실측</button>
+        <button id="center-auth" type="button" disabled>승인 기기 실측 및 요약</button>
+        <button id="center-restore" type="button" disabled>B 시험 백업 복구 후 점검</button>
+        <button id="center-export" type="button">가린 결과 JSON 저장</button>
+      </div>
+      <div id="center-summary" aria-live="polite"></div>
+      <p>요청 ID와 시각을 서버의 stage12_api_result 기록과 대조하세요. 외부 원본·정적 응답은 서버 요청 ID가 없을 수 있습니다. 가상 자료 본문은 이 표에 기록하지 않습니다.</p>
+      <div class="evidence-scroll"><table><thead><tr><th>단계</th><th>요청</th><th>기대</th><th>판정</th><th>실제</th><th>요청 ID</th><th>확인 시각 (UTC)</th></tr></thead><tbody></tbody></table></div>
+    </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script type="module">
     import { signedHeaders } from '/device-proof.mjs';
+    import {mountCenter,evidence} from '/command-center.mjs';
+    const center=mountCenter(document.querySelector('#command-center'));
+    const centerAuth=document.querySelector('#center-auth'), centerRestore=document.querySelector('#center-restore');
+    const restoreTarget='00000000-0000-4000-8000-000000000005';
+    let centerBusy=false;
     const form = document.querySelector('#login-form');
     const status = document.querySelector('#auth-status');
     const errorBox = document.querySelector('#auth-error');
@@ -99,6 +125,7 @@
     const offlineStatus = document.querySelector('#offline-status');
     function lock() {
       opened = false;
+      centerAuth.disabled=true; centerRestore.disabled=true;
       signedIn.hidden = true;
       list.replaceChildren();
       clearEdit();
@@ -134,12 +161,13 @@
       saveNote.textContent = '메모 추가';
       cancelEdit.hidden = true;
     }
-    async function request(session, path, method = 'GET', input) {
+    async function request(session, path, method = 'GET', input, test = {}) {
       const authorization = 'Bearer ' + session.access_token;
       let proof = {};
-      if (!path.startsWith('/api/device')) {
+      if (!path.startsWith('/api/device') && !test.unsigned) {
         if (!deviceKey || device?.status !== 'approved' || !navigator.onLine) throw new Error('기기 승인이 필요합니다.');
-        proof = await signedHeaders({deviceId:device.id,method,path,authorization,body:input,key:deviceKey});
+        proof = test.replayProof || await signedHeaders({deviceId:device.id,method,path:path.split('?')[0],authorization,body:input,key:deviceKey});
+        if(test.saveProof) test.saveProof(proof);
       }
       const response = await fetch(path, {
         method, cache: 'no-store',
@@ -150,6 +178,7 @@
         ...(input === undefined ? {} : { body: JSON.stringify(input) })
       });
       const data = await response.json().catch(() => null);
+      if(test.capture) test.capture(response,data);
       if (!response.ok) {
         const error = new Error((data?.error || '자료 요청 실패') + ' (HTTP ' + response.status + ')');
         error.status = response.status;
@@ -224,6 +253,84 @@
         saveNote.disabled = false;
       }
     }
+    const centerAnon=document.querySelector('#center-anon');
+    const ownTestIds=Array.from({length:5},(_,i)=>'00000000-0000-4000-8000-00000000000'+(i+1));
+    async function anon(id,path,method='GET',body) {
+      try{
+        const response=await fetch(path,{method,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+        const data=await response.json().catch(()=>null);
+        center.record(evidence(id,response,id==='static'?!Array.isArray(data?.notes):typeof data?.error==='string'));
+      }catch{center.failed(id);}
+    }
+    centerAnon.addEventListener('click',async()=>{
+      centerAnon.disabled=true;
+      try{
+        await anon('static','/data.json');
+        await anon('anon-list','/api/notes');
+        await anon('anon-item','/api/notes/'+restoreTarget);
+        await anon('anon-create','/api/notes','POST',{});
+        try{
+          const response=await fetch('https://msdasrovpwvkgeimymxz.supabase.co/rest/v1/notes?select=id&limit=1',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:'sb_publishable_42PxLwZtzXDvrpjvhe_3rg_JnlrIqhq'}});
+          const data=await response.json().catch(()=>null);
+          center.record(evidence('direct',response,!Array.isArray(data)));
+        }catch{center.failed('direct');}
+      }finally{centerAnon.disabled=false;}
+    });
+    async function measured(id,path,method='GET',input,options={}) {
+      let received=false;
+      const session=activeSession, stamp=revision;
+      try{return await request(session,path,method,input,{...options,capture:(res,data)=>{
+        received=true;
+        if(stamp!==revision||session!==activeSession)return;
+        const valid=res.ok?(
+          id==='own-list'?Array.isArray(data?.notes):
+          id==='own-item'?typeof data?.id==='string':
+          id==='announcement'?Array.isArray(data?.announcements):
+          id==='device-status'?typeof data?.status==='string':
+          id==='restore'?data?.restored===true:
+          id==='summary'?Array.isArray(data?.ruleIds)&&data?.source==='student_fixture_on_server':true
+        ):typeof data?.error==='string';
+        center.record(evidence(id,res,valid));
+      }});}catch{if(!received&&stamp===revision&&session===activeSession)center.failed(id);return null;}
+    }
+    function centerLock(value){centerBusy=value;centerAuth.disabled=value||!opened;centerRestore.disabled=value||!opened;}
+    centerAuth.addEventListener('click',async()=>{
+      if(!opened||centerBusy)return;
+      centerLock(true);
+      try{
+        const state=await measured('device-status','/api/device?id='+encodeURIComponent(device.id));
+        if(state)center.device(state.status);
+        if(state?.status!=='approved')return;
+        const list=await measured('own-list','/api/notes');
+        if(!Array.isArray(list?.notes))return;
+        const ids=new Set(list.notes.map(n=>n.id));
+        const own=ownTestIds.find(id=>ids.has(id)), other=ownTestIds.find(id=>!ids.has(id));
+        if(own)await measured('own-item','/api/notes/'+own);
+        if(other)await measured('other-item','/api/notes/'+other);
+        await measured('unregistered','/api/notes','GET',undefined,{unsigned:true});
+        await measured('announcement','/api/announcements');
+        await measured('zone','/api/notes?zone=instructor');
+        await measured('instructor','/api/admin-announcements','PUT',{});
+        await measured('unsigned','/api/notes/'+crypto.randomUUID(),'PUT',{title:'stage12 fixture',body:''},{unsigned:true});
+        let proof;
+        await measured('own-list','/api/notes','GET',undefined,{saveProof:p=>proof=p});
+        if(proof)await measured('replay','/api/notes','GET',undefined,{replayProof:proof});
+        const summary=await measured('summary','/api/command-center');
+        if(summary&&opened)center.show(summary);
+      }finally{centerLock(false);}
+    });
+    centerRestore.addEventListener('click',async()=>{
+      if(!opened||centerBusy||!confirm('B 시험 계정의 지정 가상 백업 한 건을 실제로 복구합니다. 현재 시험 계정이 B인지 확인했나요?'))return;
+      centerLock(true);
+      try{
+        const restored=await measured('restore','/api/restore','POST',{id:restoreTarget});
+        if(restored?.restored!==true)return;
+        await measured('post-restore','/api/notes/'+restoreTarget,'PUT',{title:'stage12 unsigned fixture',body:''},{unsigned:true});
+        await measured('post-restore-zone','/api/notes?zone=instructor');
+        await loadNotes(activeSession,revision);
+      }finally{centerLock(false);}
+    });
+
     cancelEdit.addEventListener('click', clearEdit);
     noteForm.addEventListener('submit', event => {
       event.preventDefault();
@@ -242,6 +349,7 @@
         const result=await request(session, '/api/device?id=' + encodeURIComponent(id));
         if (stamp!==revision || device?.id!==id) return;
         device=result;
+        center.device(result.status);
         deviceStatus.textContent = '서버 승인 상태: ' + result.status;
         if (result.status==='approved') {
           // Do not reveal protected UI until a signed data request actually succeeds.
@@ -249,6 +357,7 @@
           if (ok && stamp===revision && navigator.onLine) {
             opened=true;
             signedIn.hidden=false;
+            centerAuth.disabled=centerBusy; centerRestore.disabled=centerBusy;
           }
         }
       } catch (error) {
@@ -267,6 +376,7 @@
         const result=await request(activeSession,'/api/device?id='+encodeURIComponent(id));
         if (stamp!==revision || device?.id!==id) return;
         device=result;
+        center.device(result.status);
         if (result.status!=='approved') {
           ++revision; lock(); deviceStatus.textContent='서버 승인 상태: '+result.status;
           deviceRequest.disabled=!['revoked','expired'].includes(result.status);
@@ -306,7 +416,7 @@
       form.hidden=Boolean(session);
       devicePanel.hidden=!session;
       lock();
-      if (!session || previous!==session.user?.id) clearDevice();
+      if (!session || previous!==session.user?.id) {clearDevice(); center.reset();}
       status.textContent=session?'로그인 완료 · 기기 승인 필요':'로그인이 필요합니다.';
       if (session && device) queueMicrotask(()=>void checkApproval());
     }

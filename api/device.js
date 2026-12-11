@@ -1,9 +1,11 @@
+import { auditResponse } from '../src/audit-meta.mjs';
 import {createClient} from '@supabase/supabase-js';
 import {createLoginVerifier} from '../src/verify-login.mjs';
 import {UUID,normalizePublicKey} from '../src/device-guard.mjs';
 import config from '../aleph.config.json' with {type:'json'};
 let db, verifyLogin;
 export default async function handler(req,res) {
+  auditResponse(req,res,'device');
   res.setHeader('Cache-Control','no-store');
   if (!['GET','POST'].includes(req.method)) return res.status(405).json({error:'method_not_allowed'});
   if (typeof req.headers?.authorization !== 'string') return res.status(401).json({error:'login_required'});

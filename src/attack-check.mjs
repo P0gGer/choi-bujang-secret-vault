@@ -182,5 +182,24 @@ export async function runAttackChecks(config) {
     if(config.step===11){const {checkDevices}=await import('../scripts/device-test.mjs');results.push(...await checkDevices());}
     return results;
   }
+  if (config.step === 12) {
+    const {stage12Http}=await import('../scripts/stage12-http.mjs');
+    const http=await stage12Http(config);
+    const local=await runStage6Checks(8);
+    const {checkDetection}=await import('../scripts/detect-test.mjs');
+    const {detect}=await import('./detect.mjs');
+    const detection=await checkDetection(detect);
+    if(detection.some(item=>!item.passed))throw Error('12단계 탐지 가상 시험 실패');
+    const {checkDevices}=await import('../scripts/device-test.mjs');
+    const devices=await checkDevices();
+    await import('../scripts/policy-restore-test.mjs');
+    // Bundle v2 limits rows to 20. Group executed fixture outcomes; do not count them as HTTP or judge tests.
+    return [...http,
+      {attackId:'decider_fixture_regression',expected:'로컬 판정기 계약 및 구역 회귀',observed:'가상 요청 '+local.length+'건 통과'},
+      {attackId:'detect_fixture_regression',expected:'로컬 폭주 탐지 경계 시험',observed:'가상 사건 '+detection.length+'종 통과'},
+      {attackId:'device_fixture_regression',expected:'로컬 서명·회수·재전송 시험',observed:'가상 기기 '+devices.length+'종 통과'},
+      {attackId:'policy_restore_fixture',expected:'격리된 정책 복구 모형 검사',observed:'로컬 정책 복원 시험 통과'}
+    ];
+  }
   throw new Error('Unsupported stage');
 }

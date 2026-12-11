@@ -1,3 +1,4 @@
+import { auditResponse } from '../src/audit-meta.mjs';
 import { requireDevice } from '../src/device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
@@ -7,6 +8,7 @@ let verifyLogin;
 let db;
 
 export default async function handler(req, res) {
+  auditResponse(req,res,'notes');
   res.setHeader('Cache-Control', 'no-store');
 
   const authorization = req.headers?.authorization;

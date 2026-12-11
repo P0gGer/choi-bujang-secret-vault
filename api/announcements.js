@@ -1,3 +1,4 @@
+import { auditResponse } from '../src/audit-meta.mjs';
 import { requireDevice } from '../src/device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from '../src/verify-login.mjs';
@@ -7,6 +8,7 @@ let db;
 let verifyLogin;
 
 export default async function handler(req, res) {
+  auditResponse(req,res,'announcements');
   res.setHeader('Cache-Control', 'no-store');
   const reject = (status, reason) => {
     console.warn('announcement_access_denied', reason);
