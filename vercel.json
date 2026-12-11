@@ -16,8 +16,8 @@
   ],
   "rewrites": [
     {
-      "source": "/api/notes/:id",
-      "destination": "/api/notes?noteId=:id"
+      "source": "/api/notes/:noteId",
+      "destination": "/api/notes?noteId=:noteId"
     }
   ]
 }

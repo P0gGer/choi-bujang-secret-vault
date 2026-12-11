@@ -99,6 +99,7 @@
     const centerAuth=document.querySelector('#center-auth'), centerRestore=document.querySelector('#center-restore');
     const restoreTarget='00000000-0000-4000-8000-000000000005';
     let centerBusy=false;
+    let centerGeneration=0;
     const form = document.querySelector('#login-form');
     const status = document.querySelector('#auth-status');
     const errorBox = document.querySelector('#auth-error');
@@ -278,10 +279,10 @@
     });
     async function measured(id,path,method='GET',input,options={}) {
       let received=false;
-      const session=activeSession, stamp=revision;
+      const session=activeSession, stamp=centerGeneration;
       try{return await request(session,path,method,input,{...options,capture:(res,data)=>{
         received=true;
-        if(stamp!==revision||session!==activeSession)return;
+        if(stamp!==centerGeneration||session?.user?.id!==activeSession?.user?.id)return;
         const valid=res.ok?(
           id==='own-list'?Array.isArray(data?.notes):
           id==='own-item'?typeof data?.id==='string':
@@ -289,9 +290,13 @@
           id==='device-status'?typeof data?.status==='string':
           id==='restore'?data?.restored===true:
           id==='summary'?Array.isArray(data?.ruleIds)&&data?.source==='student_fixture_on_server':true
-        ):typeof data?.error==='string';
+        ):typeof data?.error==='string' &&
+          (id==='other-item'?data?.reasonCode==='note_not_found_or_not_owned':
+          ['unsigned','unregistered','replay','post-restore'].includes(id)?data?.reasonCode==='device_proof_required':
+          ['zone','post-restore-zone'].includes(id)?data?.reasonCode==='query_not_allowed':
+          id==='instructor'?data?.error==='instructor_required':true);
         center.record(evidence(id,res,valid));
-      }});}catch{if(!received&&stamp===revision&&session===activeSession)center.failed(id);return null;}
+      }});}catch{if(!received&&stamp===centerGeneration&&session?.user?.id===activeSession?.user?.id)center.failed(id);return null;}
     }
     function centerLock(value){centerBusy=value;centerAuth.disabled=value||!opened;centerRestore.disabled=value||!opened;}
     centerAuth.addEventListener('click',async()=>{
@@ -411,12 +416,14 @@
     });
     function render(session) {
       const previous=activeSession?.user?.id;
+      // A same-user token refresh must not lock the screen or drop an in-flight evidence response.
+      if(session && previous===session.user?.id && activeSession) {activeSession=session; return;}
       activeSession=session;
       ++revision;
       form.hidden=Boolean(session);
       devicePanel.hidden=!session;
       lock();
-      if (!session || previous!==session.user?.id) {clearDevice(); center.reset();}
+      if (!session || previous!==session.user?.id) {++centerGeneration; clearDevice(); center.reset();}
       status.textContent=session?'로그인 완료 · 기기 승인 필요':'로그인이 필요합니다.';
       if (session && device) queueMicrotask(()=>void checkApproval());
     }

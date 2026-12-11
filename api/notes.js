@@ -35,6 +35,7 @@ export default async function handler(req, res) {
   // noteId is supplied by the existing Vercel path rewrite.
   // Never select a different owner, zone or function using query parameters.
   if (Object.keys(req.query ?? {}).some(key => key !== 'noteId')) {
+    console.warn('stage12_route_shape', JSON.stringify({keyCount:Object.keys(req.query??{}).length,hasNoteId:Object.hasOwn(req.query??{},'noteId'),hasId:Object.hasOwn(req.query??{},'id')}));
     return reject(403, 'query_not_allowed', '허용되지 않은 요청');
   }
   const id = req.query?.noteId;

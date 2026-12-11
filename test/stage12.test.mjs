@@ -16,3 +16,9 @@ test('masked response metadata excludes body and auth',()=>{
   assert.ok(headers.get('X-Aleph-Request-Id'));
   assert.deepEqual(res.json({error:'denied'}),{error:'denied'});
 });
+
+import {readFileSync} from 'node:fs';
+test('rewrite uses one consistent parameter name',()=>{
+ const config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+ assert.deepEqual(config.rewrites[0],{source:'/api/notes/:noteId',destination:'/api/notes?noteId=:noteId'});
+});
