@@ -1,0 +1,14 @@
+[
+  {
+    "name": "T1041 Exfiltration Over C2 Channel",
+    "condition": "높은 T1041 경보와 대량 전송 및 반복 또는 낯선 목적지 신호",
+    "evidence": "MITRE T1041: 기존 명령 제어 통로를 통해 데이터를 반출할 수 있으며 비정상적인 전송량은 조사할 신호이다.",
+    "reference": "https://attack.mitre.org/techniques/T1041/"
+  },
+  {
+    "name": "T1048 Exfiltration Over Alternative Protocol",
+    "condition": "높은 T1048 경보와 대량 전송 및 낯선 목적지, 비정상 포트 또는 업무 시간 외 활동",
+    "evidence": "MITRE T1048: 기존 명령 제어 통로와 다른 프로토콜을 통한 반출이며 비정상 목적지와 전송 활동을 함께 평가한다.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  }
+]
