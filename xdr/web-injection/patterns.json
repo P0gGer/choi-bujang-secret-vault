@@ -1,0 +1,26 @@
+[
+  {
+    "name": "T1190 SQL injection",
+    "condition": "SQL 주입 구문 또는 수업용 SQL 표식과 반복 경보",
+    "evidence": "MITRE T1190 및 OWASP SQL Injection: 신뢰하지 않는 입력이 SQL 명령의 일부가 되는 공격.",
+    "reference": "https://owasp.org/www-community/attacks/SQL_Injection"
+  },
+  {
+    "name": "T1190 Script injection",
+    "condition": "스크립트 삽입 태그 또는 수업용 삽입 표식과 반복 경보",
+    "evidence": "MITRE T1190 및 OWASP XSS: 신뢰하지 않는 입력이 실행 가능한 스크립트로 해석되는 공격.",
+    "reference": "https://owasp.org/www-community/attacks/xss/"
+  },
+  {
+    "name": "T1190 Path traversal",
+    "condition": "상위 경로 이동 반복 또는 수업용 경로 이탈 표식",
+    "evidence": "MITRE T1190 및 OWASP Path Traversal: 상위 디렉터리 이동으로 허용 범위 밖 파일에 접근하려는 공격.",
+    "reference": "https://owasp.org/www-community/attacks/Path_Traversal"
+  },
+  {
+    "name": "T1190 Command injection",
+    "condition": "명령 구분자와 명령 삽입 경보 또는 수업용 명령 표식",
+    "evidence": "MITRE T1190 및 OWASP Command Injection: 외부 입력이 시스템 명령으로 해석되는 공격.",
+    "reference": "https://owasp.org/www-community/attacks/Command_Injection"
+  }
+]

@@ -305,3 +305,12 @@ DB의 기존 메모 5건, 가상 공지 1건 및 공지 접근 권한을 조회�
 - GitHub 원본과 해시가 일치하는 경보, 판정기, 실행기 사본으로 로컬 시험을 수행했다. block 10, alert 9, record 9; 정상 이벤트 오차단 0건. 기존 기기 등록 정책 및 15분 만료 시험 통과.
 - `respond.mjs`는 별도 실습용 ZTNA 연결이며 `deny-rules.json`은 경보 당시 시각 기준의 재생 증빙이다. 운영 요청 계약에는 출발 IP가 없고 새 사유 코드는 운영 등록부에 확인되지 않았으므로 실제 릴레이나 방화벽에 적용하지 않는다. 기존 판정기·DB·배포 설정·경보 원본은 수정하지 않았다.
 - `xdr/alerts.log`에는 가상 경보 번호, 판단, 확신도, 이유만 남긴다. 재실행하면 추가 기록된다. 시험 경보 결과는 운영 심판 점수가 아니다.
+
+## 보너스 xdr-02 저장점 — 웹 주입 공격 탐지
+
+- MITRE ATT&CK T1190 (https://attack.mitre.org/techniques/T1190/) 및 OWASP 기반 SQL, 스크립트, 경로 이탈, 명령 주입 표식을 분류한다.
+- node xdr/web-injection/read-alerts.mjs, npm run xdr:run -- web-injection, node xdr/web-injection/respond.mjs, node --test test/web-injection.test.mjs 순서로 재현한다.
+- Node 24 실습 환경에서 실행기를 두 번 실행: block 8, alert 9, record 9, 정상 이벤트 오차단 0건. XDR-01 및 실행기 포함 회귀 시험 7건 통과.
+- 5회 이상 반복, 높은 경보 수준, T1190 및 주입 표식이 함께 나타날 때 차단 후보로 판단한다. 수업용 표식 기반 시험이며 실제 공격 방어 성능을 증명하지 않는다.
+- 기존 판정기 계약에는 출발 IP가 없으므로 별도 실습 연결과 문서용 IP에 한정한 15분 차단 규칙을 재생한다. 실제 운영 엔진의 신규 사유 코드는 미등록 상태이며 운영 적용하지 않는다. 기존 판정기, XDR-01 및 경보 원본은 보존한다.
+- 공유 alerts.log에는 경보 ID와 판단, 확신도, 고정 이유만 추가한다. 요청 URL과 비밀값은 기록하지 않는다.
