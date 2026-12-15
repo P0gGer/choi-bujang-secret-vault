@@ -1,0 +1,20 @@
+[
+  {
+    "name": "T1078 / T1098 Account Manipulation",
+    "condition": "관리자 그룹 추가 또는 제거 직후 재가입과 높은 경보 수준, 비정상 권한 변경",
+    "evidence": "MITRE T1078 정상 계정 악용 및 T1098 계정 조작: 계정 권한 변경은 기존 계정 악용과 지속성의 신호가 될 수 있다.",
+    "reference": "https://attack.mitre.org/techniques/T1098/"
+  },
+  {
+    "name": "T1068 Privilege Escalation",
+    "condition": "갑작스러운 관리자 권한 사용과 낯선 주소, 비정상 시간, 직전 권한 변경 또는 다른 계정 권한 사용",
+    "evidence": "MITRE T1068: 권한 상승 악용은 높은 권한 획득을 목적으로 한다. 관리자 명령만으로 취약점 악용을 확정하지 않는다.",
+    "reference": "https://attack.mitre.org/techniques/T1068/"
+  },
+  {
+    "name": "T1078 Valid Accounts",
+    "condition": "정상 계정의 비정상 권한 활동 또는 불충분한 변경 신호",
+    "evidence": "MITRE T1078: 탈취한 정상 계정이 권한 상승이나 접근에 이용될 수 있으므로 평소와 다른 사용을 검토한다.",
+    "reference": "https://attack.mitre.org/techniques/T1078/"
+  }
+]

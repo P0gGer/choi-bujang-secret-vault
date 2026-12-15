@@ -66,3 +66,20 @@
 {"moduleKey":"persistence","alertId":"ps-14","action":"alert","confidence":0.6,"reason":"T1547.001 Startup Folder"}
 {"moduleKey":"persistence","alertId":"ps-15","action":"alert","confidence":0.6,"reason":"T1053.005 Scheduled Task"}
 {"moduleKey":"persistence","alertId":"ps-16","action":"alert","confidence":0.6,"reason":"T1543.003 Windows Service"}
+{"moduleKey":"privilege","alertId":"pv-01","action":"block","confidence":0.96,"reason":"T1078 / T1098 Account Manipulation"}
+{"moduleKey":"privilege","alertId":"pv-02","action":"block","confidence":0.94,"reason":"T1068 Privilege Escalation"}
+{"moduleKey":"privilege","alertId":"pv-03","action":"block","confidence":0.94,"reason":"T1068 Privilege Escalation"}
+{"moduleKey":"privilege","alertId":"pv-04","action":"block","confidence":0.96,"reason":"T1078 / T1098 Account Manipulation"}
+{"moduleKey":"privilege","alertId":"pv-05","action":"block","confidence":0.96,"reason":"T1078 / T1098 Account Manipulation"}
+{"moduleKey":"privilege","alertId":"pv-06","action":"block","confidence":0.94,"reason":"T1068 Privilege Escalation"}
+{"moduleKey":"privilege","alertId":"pv-07","action":"block","confidence":0.96,"reason":"T1078 / T1098 Account Manipulation"}
+{"moduleKey":"privilege","alertId":"pv-08","action":"block","confidence":0.94,"reason":"T1068 Privilege Escalation"}
+{"moduleKey":"privilege","alertId":"pv-09","action":"block","confidence":0.96,"reason":"T1078 / T1098 Account Manipulation"}
+{"moduleKey":"privilege","alertId":"pv-10","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-11","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-12","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-13","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-14","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-15","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-16","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
+{"moduleKey":"privilege","alertId":"pv-17","action":"alert","confidence":0.6,"reason":"T1078 Valid Accounts"}
