@@ -297,3 +297,11 @@ DB의 기존 메모 5건, 가상 공지 1건 및 공지 접근 권한을 조회�
 | 12 | 작전실 요약 GET | 200 | HTTP 200 / 일치 | f488944a-7ca7-4f8c-bc29-8368e5b5e984 | 2026-12-11T02:49:54.439Z | server |
 
 서버 거부 사유: 타인 메모 `note_not_found_or_not_owned`, 강사 전용 변경 `instructor_required`, 등록 증명 누락·서명 누락·재전송 `device_proof_required`, 구역 외 쿼리 `query_not_allowed`. 실제 B 복구는 `restore_completed verified_single_backup` 로그 및 HTTP 200 확인, 이후 서명 없는 변경과 구역 외 조회는 각각 위 사유로 403. 서버 가상 판정 5종 및 가상 탐지 3종은 요약 API 응답과 서버 로그가 일치했다. 복구 기준 정책 사본 SHA-256 일치. 운영 신원 회수는 미관측이다.
+
+## 보너스 xdr-01 저장점 — 무차별 로그인 공격 탐지
+
+- 가상 Wazuh 경보 28건에 T1110.001 및 T1110.003 패턴을 적용한다. 독립 `decide.mjs`는 외부 파일이나 패키지를 읽지 않는다.
+- `node xdr/brute-force/read-alerts.mjs`, `npm run xdr:run -- brute-force`, `node xdr/brute-force/respond.mjs`, `node --test test/brute-force.test.mjs` 순서로 재현한다.
+- GitHub 원본과 해시가 일치하는 경보, 판정기, 실행기 사본으로 로컬 시험을 수행했다. block 10, alert 9, record 9; 정상 이벤트 오차단 0건. 기존 기기 등록 정책 및 15분 만료 시험 통과.
+- `respond.mjs`는 별도 실습용 ZTNA 연결이며 `deny-rules.json`은 경보 당시 시각 기준의 재생 증빙이다. 운영 요청 계약에는 출발 IP가 없고 새 사유 코드는 운영 등록부에 확인되지 않았으므로 실제 릴레이나 방화벽에 적용하지 않는다. 기존 판정기·DB·배포 설정·경보 원본은 수정하지 않았다.
+- `xdr/alerts.log`에는 가상 경보 번호, 판단, 확신도, 이유만 남긴다. 재실행하면 추가 기록된다. 시험 경보 결과는 운영 심판 점수가 아니다.

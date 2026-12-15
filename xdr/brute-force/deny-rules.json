@@ -1,0 +1,65 @@
+{
+  "mode": "fixture-replay-only",
+  "rules": [
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.10",
+      "expiresAt": "2026-09-27T00:27:01.000Z",
+      "alertId": "bf-01"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.10",
+      "expiresAt": "2026-09-27T00:27:40.000Z",
+      "alertId": "bf-02"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "198.51.100.20",
+      "expiresAt": "2026-09-27T00:29:02.000Z",
+      "alertId": "bf-03"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "192.0.2.30",
+      "expiresAt": "2026-09-27T00:35:11.000Z",
+      "alertId": "bf-04"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.21",
+      "expiresAt": "2026-09-27T00:36:00.000Z",
+      "alertId": "bf-05"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "198.51.100.44",
+      "expiresAt": "2026-09-27T02:17:15.000Z",
+      "alertId": "bf-06"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.15",
+      "expiresAt": "2026-09-27T02:20:40.000Z",
+      "alertId": "bf-07"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "192.0.2.18",
+      "expiresAt": "2026-09-27T04:25:02.000Z",
+      "alertId": "bf-08"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "198.51.100.8",
+      "expiresAt": "2026-09-27T05:37:18.000Z",
+      "alertId": "bf-09"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.40",
+      "expiresAt": "2026-09-27T06:55:01.000Z",
+      "alertId": "bf-10"
+    }
+  ]
+}
