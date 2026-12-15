@@ -1,0 +1,61 @@
+{
+  "mode": "fixture-replay-only",
+  "rules": [
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "203.0.113.12",
+      "expiresAt": "2026-09-27T00:33:04.000Z",
+      "alertId": "ps-01"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "203.0.113.12",
+      "expiresAt": "2026-09-27T00:34:12.000Z",
+      "alertId": "ps-02"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "198.51.100.12",
+      "expiresAt": "2026-09-27T01:21:28.000Z",
+      "alertId": "ps-03"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "192.0.2.12",
+      "expiresAt": "2026-09-27T01:37:03.000Z",
+      "alertId": "ps-04"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "203.0.113.19",
+      "expiresAt": "2026-09-27T02:24:17.000Z",
+      "alertId": "ps-05"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "198.51.100.19",
+      "expiresAt": "2026-09-27T04:22:45.000Z",
+      "alertId": "ps-06"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "192.0.2.19",
+      "expiresAt": "2026-09-27T05:29:08.000Z",
+      "alertId": "ps-07"
+    },
+    {
+      "action": "deny",
+      "agent": "choi-bujang-pc",
+      "sourceIp": "203.0.113.33",
+      "expiresAt": "2026-09-27T06:43:31.000Z",
+      "alertId": "ps-08"
+    }
+  ]
+}
