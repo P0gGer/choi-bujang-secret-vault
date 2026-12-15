@@ -1,0 +1,53 @@
+{
+  "mode": "fixture-replay-only",
+  "rules": [
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.10",
+      "expiresAt": "2026-09-27T00:29:02.000Z",
+      "alertId": "kc-01"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.10",
+      "expiresAt": "2026-09-27T00:29:18.000Z",
+      "alertId": "kc-02"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "198.51.100.16",
+      "expiresAt": "2026-09-27T00:32:06.000Z",
+      "alertId": "kc-03"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "192.0.2.16",
+      "expiresAt": "2026-09-27T01:19:22.000Z",
+      "alertId": "kc-04"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.24",
+      "expiresAt": "2026-09-27T01:36:09.000Z",
+      "alertId": "kc-05"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "198.51.100.24",
+      "expiresAt": "2026-09-27T02:23:41.000Z",
+      "alertId": "kc-06"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "192.0.2.24",
+      "expiresAt": "2026-09-27T04:21:15.000Z",
+      "alertId": "kc-07"
+    },
+    {
+      "action": "deny",
+      "sourceIp": "203.0.113.31",
+      "expiresAt": "2026-09-27T05:34:03.000Z",
+      "alertId": "kc-08"
+    }
+  ]
+}

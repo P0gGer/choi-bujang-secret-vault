@@ -1,0 +1,14 @@
+[
+  {
+    "name": "CVE-2021-44228 JNDI lookup",
+    "condition": "요청 머리글 또는 URL 인자에서 완전한 JNDI 원격 조회 구문과 높은 T1190 경보가 함께 확인됨",
+    "evidence": "NVD CVE-2021-44228: 공격자 제어 입력의 JNDI 조회가 취약한 Log4j에서 원격 코드 실행으로 이어질 수 있다.",
+    "reference": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"
+  },
+  {
+    "name": "T1190 vulnerability probe",
+    "condition": "취약점 점검 도구 흔적, 취약점 이름 또는 불완전한 조회 신호가 존재하지만 악용 근거가 부족함",
+    "evidence": "MITRE T1190: 공개 애플리케이션의 알려진 취약점 악용을 탐지하는 데 요청 및 관련 경보를 함께 확인한다. 점검 도구 이름만으로 악용 성공을 단정할 수 없다.",
+    "reference": "https://attack.mitre.org/techniques/T1190/"
+  }
+]
