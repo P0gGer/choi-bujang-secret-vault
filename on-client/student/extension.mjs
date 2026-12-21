@@ -99,6 +99,11 @@ export function createStudentView() {
         }
         for (const [key, title] of [['access', '접속'], ['session', '세션'], ['device', '기기']])
           element('p', title + ': ' + label(key, event.state?.[key]), section);
+        for (const action of event.supportedActions ?? []) {
+          const button = element('button', action + ' 미지원', section);
+          button.type = 'button'; button.disabled = true;
+          element('p', '학생 화면에서는 아직 조치 실행을 지원하지 않습니다. 실행되지 않았습니다.', section);
+        }
       }
       function draw() {
         list.replaceChildren(); detail.replaceChildren();
@@ -119,7 +124,53 @@ export function createStudentView() {
       draw();
       return root;
     },
-    renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
+    renderStatus({ devices, sessions, notifications, diagnostics, mode }) {
+      const root = document.createElement('section');
+      const add = (tag, text) => { const p = document.createElement(tag); p.textContent = text; root.appendChild(p); return p; };
+      const retry = '연결 상태를 확인하고 위쪽 다시 불러오기 버튼을 직접 누르세요.';
+      const labels = { compliant: '보안 기준 충족', noncompliant: '보안 기준 미충족 · 점검 필요', active: '활성', expired: '만료 · 점검 필요', revoked: '철회됨', unknown: '확인 불가' };
+      add('p', ({ demo: '예제 자료', disconnected: '연결 없음', connected: '서버 연결됨' })[mode] ?? '확인 불가');
+      for (const [name, resource] of [['기기', devices], ['세션', sessions]]) {
+        add('h4', name + ' 현황');
+        if (name === '세션') add('p', '지금 검증된 연결 하나만 표시합니다. 지난 세션 목록이 아닙니다.');
+        if (resource.status === 'loading') add('p', name + ' 불러오는 중');
+        else if (resource.status !== 'ok' || !Array.isArray(resource.data)) {
+          const timeout = /TIMEOUT/i.test(resource.error?.code ?? '') ? '시간 초과 · ' : '';
+          add('p', name + ' 정보를 불러오지 못했습니다: ' + timeout + (resource.error?.message ?? '확인 불가'));
+          add('p', retry);
+        } else if (!resource.data.length) add('p', name === '기기' ? '등록된 기기가 없습니다.' : '현재 연결된 세션이 없습니다.');
+        else for (const item of resource.data) add('p', (name === '기기' ? (item.label ?? item.id) : item.id) + ' · ' + (Object.hasOwn(labels, item.status) ? labels[item.status] + '(' + item.status + ')' : '확인 불가(unknown)'));
+      }
+      add('h4', '알림');
+      if (!notifications?.length) add('p', '주의할 알림이 없습니다.');
+      else for (const note of notifications) {
+        add('p', note.resource + ' · ' + note.code + ' · ' + note.message);
+        add('p', retry);
+      }
+      add('h4', '연결 진단');
+      if (diagnostics.status === 'loading') add('p', '진단 정보 불러오는 중');
+      else if (diagnostics.status !== 'ok' || !diagnostics.data || typeof diagnostics.data !== 'object' || Array.isArray(diagnostics.data)) {
+        const timeout = /TIMEOUT/i.test(diagnostics.error?.code ?? '') ? '시간 초과 · ' : '';
+        add('p', '진단 정보를 불러오지 못했습니다: ' + timeout + (diagnostics.error?.message ?? '확인 불가'));
+        add('p', retry);
+      }
+      else {
+        const d = diagnostics.data;
+        const lines = [
+          ['requestId', d.requestId], ['component', d.component], ['version', d.version],
+          ['checkedAt', d.checkedAt], ['engine.mode', d.engine?.mode], ['engine.code', d.engine?.code]
+        ].map(([key,value]) => key + ': ' + (typeof value === 'string' || typeof value === 'number' ? value : '확인 불가'));
+        for (const line of lines) add('p', line);
+        add('p', '도움 요청에 필요한 위 진단 정보만 복사합니다.');
+        const button = add('button', '도움정보 복사'); button.type = 'button';
+        const feedback = add('p', '');
+        button.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(lines.join('\n')); feedback.textContent = '도움정보를 복사했습니다.'; }
+          catch { feedback.textContent = '복사 실패: 표시된 도움정보를 직접 복사하세요.'; }
+        });
+      }
+      return root;
+    },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
     renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
     renderExplanation() { return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.'; },
