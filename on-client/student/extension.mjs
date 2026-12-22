@@ -276,6 +276,91 @@ export function createStudentView() {
       add('p', 'AI 설명과 제안은 참고 정보이며 보안 조치는 실행되지 않았습니다.');
       return root;
     },
-    renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
+    renderAction({ status, event, actionId, target, receipt, observation, message, confirmationExpiresAt, error }) {
+      const root = document.createElement('section');
+      const add = value => { const p = document.createElement('p'); p.textContent = value; root.appendChild(p); };
+      const present = value => (typeof value === 'string' && value.length > 0) || typeof value === 'number';
+      const field = (label, value) => { if (present(value)) add(label + ': ' + value); };
+      const unknown = '결과 불명(unknown) · 성공 또는 효과 없음으로 판단하지 마세요. 제공 화면에서 원천 결과만 재조회하세요.';
+      // 현재 사건·조치와 다른 접수 정보는 현재 결과로 표시하지 않습니다.
+      const mismatch = receipt && ((receipt.eventId != null && receipt.eventId !== event?.id)
+        || (receipt.actionId != null && receipt.actionId !== actionId));
+      const observed = status === 'succeeded' && !mismatch && observation?.effectApplied === true
+        && present(observation.observedAt) && present(receipt?.receiptId);
+      const currentStatus = mismatch || (status === 'succeeded' && !observed) ? 'unknown' : status;
+      const cancelled = status === 'idle' && typeof message === 'string' && message.includes('취소');
+      switch (currentStatus) {
+        case 'idle':
+          add(cancelled ? '조치 화면 취소(idle) · 현재 새 조치는 아직 미실행' : '조치 제안은 아직 미실행(idle)');
+          if (!event || !event.supportedActions?.length)
+            add('연동 시스템에서 지원하는 조치가 없으면 조치 준비 버튼이 나오지 않는 것이 정상입니다.');
+          if (cancelled) add('조치 화면 취소는 이미 전달된 조치의 효과를 되돌리지 않습니다.');
+          break;
+        case 'loading':
+          add(receipt?.requestId ? '원천 결과 조회 중(loading) · 현재 결과 미확인' : '조치 준비 중(loading) · 미실행');
+          break;
+        case 'prepared':
+          add('준비됨·미실행(prepared) · 실제 대상과 조치를 사람이 확인해야 합니다.');
+          add('제공 화면에서 확인 기한과 대상을 확인하고, 사람이 집행 여부를 결정하세요.');
+          break;
+        case 'executing':
+          add('서버에 전달 중(executing) · 결과가 아직 확인되지 않았습니다.');
+          break;
+        case 'pending':
+          add('서버 접수·처리 중(pending) · 접수 응답(ACK)은 실제 효과 확인이 아닙니다. 결과는 아직 확인되지 않았습니다.');
+          break;
+        case 'succeeded':
+          add('효과 확인(succeeded)');
+          field('관측 시각', observation.observedAt);
+          add('effectApplied: true');
+          break;
+        case 'denied':
+          add('연동 시스템 거절(denied)');
+          break;
+        case 'failed':
+          add('연동 시스템 실패(failed)');
+          break;
+        case 'unknown':
+          add(unknown);
+          if (mismatch) add('현재 사건 또는 조치의 접수 정보가 일치하지 않습니다.');
+          else if (status === 'succeeded') add('원래 상태값 succeeded의 실제 효과·관측 정보를 확인할 수 없습니다.');
+          break;
+        case 'expired':
+          add('확인 기한 지남(expired) · 이번 준비로는 집행할 수 없습니다. 제공 화면에서 다시 준비하세요.');
+          break;
+        case 'error':
+          add('요청 처리 안 됨(error)');
+          break;
+        default:
+          add(unknown);
+      }
+      // 제공 코드가 정제한 오류와 현재 상태에 해당하는 안내만 표시합니다.
+      if (['denied', 'failed'].includes(currentStatus) && message) field('상태 안내', message);
+      else if (!mismatch && status === currentStatus && ['unknown', 'error', 'expired'].includes(currentStatus) && !error && message
+          && !/조치 준비 중|원천 결과 조회 중|사람 확인 후 원천에 전달 중/.test(message)) field('상태 안내', message);
+      if (error && ['denied', 'failed', 'unknown', 'error', 'expired'].includes(currentStatus)) {
+        field('오류 코드', error.code);
+        field('오류 메시지', error.message);
+      }
+      if (present(event?.id)) {
+        root.setAttribute('data-student-action-event', event.id);
+        field('사건 ID', event.id);
+        const ids = (event.evidence ?? []).filter(row => present(row?.id)).map(row => row.id);
+        if (ids.length) add('근거 ID: ' + ids.join(', '));
+      }
+      field('조치 ID(actionId)', actionId);
+      if (!mismatch) {
+        field('실제 대상 ID(target.id)', target?.id);
+        field('대상 세대(generation)', target?.generation);
+        if (present(receipt?.requestId)) root.setAttribute('data-student-action-request', receipt.requestId);
+        field('요청 ID(requestId)', receipt?.requestId);
+        field('접수 ID(receiptId)', receipt?.receiptId);
+        field('결과 버전(version)', receipt?.version);
+        if (receipt?.replayed === true) add('기존 요청 결과(replayed: true) · 새로운 집행 요청이 아닙니다.');
+        if (receipt?.superseded === true) add('이전 조회는 최신 결과를 대신하지 않습니다(superseded).');
+        field('사람 확인 기한(confirmationExpiresAt)', confirmationExpiresAt);
+      }
+      return root;
+    },
   };
 }
